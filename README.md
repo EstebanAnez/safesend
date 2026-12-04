@@ -184,3 +184,10 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Done: the risk engine, evaluation, eight demo scenarios, accessibility and quality. Next: live
 mode on Base Sepolia (Coinbase Smart Wallet, Blockscout history with honest coverage labels).
+
+## Contributors
+
+Original design and build by Esteban Anez (November 2026). The
+[v1.0-solo release](https://github.com/EstebanAnez/safesend/releases/tag/v1.0-solo) is the
+complete solo build. Work after that release is part of the KUBI (KU Blockchain Institute)
+Accelerator capstone, and each contributor is credited here and in their pull requests.
