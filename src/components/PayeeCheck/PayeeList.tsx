@@ -1,0 +1,68 @@
+'use client';
+
+import { memo } from 'react';
+import { Button } from '@coinbase/cds-web/buttons';
+import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
+import { Tag } from '@coinbase/cds-web/tag';
+import { Text } from '@coinbase/cds-web/typography';
+import { formatTime } from '@/lib/format';
+import type { PayeeView } from '@/payee/views';
+import { displayAddress } from '@/risk/names';
+import { statusLabel } from './statusLabel';
+
+interface Props {
+  payees: readonly PayeeView[];
+  /** Ids to draw attention to (just verified on stage). */
+  highlight: ReadonlySet<string>;
+  onNewLink: (payee: PayeeView) => void;
+}
+
+export const PayeeList = memo(function PayeeList({ payees, highlight, onNewLink }: Props) {
+  return (
+    <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
+      {payees.map((p, i) => {
+        const label = statusLabel(p);
+        return (
+          <Box
+            as="li"
+            key={p.id}
+            padding={1.5}
+            borderedBottom={i < payees.length - 1}
+            background={highlight.has(p.id) ? 'bgPositiveWash' : 'bg'}
+          >
+            <HStack justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
+              <VStack gap={0.5} minWidth={0}>
+                <Text as="p" font="headline">
+                  {p.name}
+                </Text>
+                <HStack gap={1} alignItems="center" flexWrap="wrap">
+                  <Tag colorScheme={label.tone}>{label.text}</Tag>
+                  {p.verifiedAddress && (
+                    <Text as="span" font="label2" mono color="fgMuted">
+                      {displayAddress(p.verifiedAddress)}
+                    </Text>
+                  )}
+                  {p.verifiedAt !== null && (
+                    <Text as="span" font="label2" color="fgMuted">
+                      {formatTime(p.verifiedAt)}
+                    </Text>
+                  )}
+                </HStack>
+              </VStack>
+              {p.status === 'unverified' && (
+                <Button
+                  compact
+                  variant="secondary"
+                  onClick={() => onNewLink(p)}
+                  accessibilityLabel={`New verification link for ${p.name}`}
+                >
+                  New link
+                </Button>
+              )}
+            </HStack>
+          </Box>
+        );
+      })}
+    </VStack>
+  );
+});

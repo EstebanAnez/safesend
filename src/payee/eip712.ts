@@ -68,7 +68,12 @@ export interface ChangeMessage {
  * The server rebuilds the message from the stored invite: the client only
  * sends the wallet and the signature, so it can't choose any field.
  */
-export function verificationTypedData(org: Org, payee: Payee, invite: Invite, wallet: Address) {
+export function verificationTypedData(
+  org: Pick<Org, 'id' | 'name'>,
+  payee: Pick<Payee, 'id' | 'name'>,
+  invite: Pick<Invite, 'nonce' | 'issuedAt' | 'expiresAt'>,
+  wallet: Address,
+) {
   const message: VerificationMessage = {
     statement: `I confirm this wallet receives payments from ${org.name} as ${payee.name}.`,
     orgId: org.id,

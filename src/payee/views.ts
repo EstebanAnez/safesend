@@ -1,0 +1,46 @@
+import type { Address } from 'viem';
+import type { Invite, Org, Payee, VerificationMethod } from './types';
+
+/** Shapes the Payee Check API returns (pure, shared by server and browser). */
+
+/** What the dashboard shows. Signatures and notes stay server-side. */
+export interface PayeeView {
+  id: string;
+  name: string;
+  status: 'unverified' | 'verified' | 'change-pending';
+  verifiedAddress: Address | null;
+  verifiedAt: number | null;
+  method: VerificationMethod | null;
+  pendingAddress: Address | null;
+  expectedAddress: Address | null;
+}
+
+export interface OrgState {
+  org: { id: string; name: string };
+  payees: PayeeView[];
+}
+
+export function payeeView(p: Payee): PayeeView {
+  return {
+    id: p.id,
+    name: p.name,
+    status: !p.verified ? 'unverified' : p.pendingChange ? 'change-pending' : 'verified',
+    verifiedAddress: p.verified?.address ?? null,
+    verifiedAt: p.verified?.verifiedAt ?? null,
+    method: p.verified?.method ?? null,
+    pendingAddress: p.pendingChange?.newAddress ?? null,
+    expectedAddress: p.expectedAddress ?? null,
+  };
+}
+
+/** What the vendor's phone needs to build and sign the message. */
+export interface InviteView {
+  token: string;
+  state: 'open' | 'used' | 'expired';
+  org: Org;
+  payee: { id: string; name: string };
+  invite: Pick<
+    Invite,
+    'nonce' | 'issuedAt' | 'expiresAt' | 'purpose' | 'expectedAddress' | 'completesChange'
+  >;
+}
