@@ -1,5 +1,5 @@
 import type { AuditEvent, Invite, Org, Payee } from '@/payee/types';
-import type { PayeeStore } from './types';
+import type { DemoSeed, PayeeStore } from './types';
 
 /** In-process store: tests, local dev and preview deployments. Not shared across instances. */
 export class MemoryPayeeStore implements PayeeStore {
@@ -53,7 +53,7 @@ export class MemoryPayeeStore implements PayeeStore {
   async listPayouts(orgId: string) {
     return (this.payouts.get(orgId) ?? []).map((p) => ({ ...p }));
   }
-  async reset(seed: { org: Org; payees: readonly Payee[] }) {
+  async reset(seed: DemoSeed) {
     const orgId = seed.org.id;
     for (const [k, p] of this.payees) if (p.orgId === orgId) this.payees.delete(k);
     for (const [k, i] of this.invites) if (i.orgId === orgId) this.invites.delete(k);
@@ -61,6 +61,11 @@ export class MemoryPayeeStore implements PayeeStore {
     this.payouts.delete(orgId);
     this.orgs.set(orgId, structuredClone(seed.org));
     for (const p of seed.payees) await this.savePayee(p);
+    if (seed.payouts?.length)
+      this.payouts.set(
+        orgId,
+        seed.payouts.map((p) => ({ ...p })),
+      );
   }
 }
 

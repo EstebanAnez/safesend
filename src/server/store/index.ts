@@ -1,4 +1,4 @@
-import { DEMO_ORG, DEMO_PAYEES } from '@/fixtures/payeeDemo';
+import { DEMO_SEED } from '@/fixtures/payeeDemo';
 import { MemoryPayeeStore } from './memory';
 import type { PayeeStore } from './types';
 
@@ -12,7 +12,7 @@ const g = globalThis as typeof globalThis & { __safesendPayeeStore?: Promise<Pay
 export function getPayeeStore(): Promise<PayeeStore> {
   g.__safesendPayeeStore ??= (async () => {
     const store = new MemoryPayeeStore();
-    await store.reset({ org: DEMO_ORG, payees: DEMO_PAYEES });
+    await store.reset(DEMO_SEED);
     return store;
   })();
   return g.__safesendPayeeStore;

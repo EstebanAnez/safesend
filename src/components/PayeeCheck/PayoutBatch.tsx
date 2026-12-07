@@ -1,0 +1,298 @@
+'use client';
+
+import { useCallback, useId, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
+import { Button } from '@coinbase/cds-web/buttons';
+import { TextInput } from '@coinbase/cds-web/controls';
+import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
+import { Tag } from '@coinbase/cds-web/tag';
+import { Text } from '@coinbase/cds-web/typography';
+import { formatUnits } from 'viem';
+import { demoBatchCsv } from '@/fixtures/payeeDemo';
+import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
+import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
+import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
+import { parsePayoutCsv } from '@/payee/csv';
+import type { CsvProblem } from '@/payee/csv';
+import type { PayoutDecision } from '@/payee/payout';
+import { DECISION_TAG } from './decisionTag';
+import { PayoutRowCard } from './PayoutRowCard';
+import type { BatchRow } from './PayoutRowCard';
+import { PresenterBar } from './PresenterBar';
+
+const toRequest = (r: BatchRow, release?: { by: string; why: string }): BatchRowRequest => ({
+  key: r.key,
+  name: r.name,
+  address: r.address,
+  amount: formatUnits(r.amount, 6),
+  memo: r.memo,
+  ...(release ? { amountRelease: release } : {}),
+});
+
+/** Payout check (D29): upload or type rows, get ALLOW / HOLD / BLOCK with reasons. */
+export function PayoutBatch() {
+  const admin = usePayeeAdmin();
+  const fileId = useId();
+  const [rows, setRows] = useState<BatchRow[]>([]);
+  const [problems, setProblems] = useState<CsvProblem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [nextKey, setNextKey] = useState(1);
+
+  const loadCsv = useCallback(
+    (text: string) => {
+      const parsed = parsePayoutCsv(text);
+      setProblems(parsed.problems);
+      setRows(parsed.rows.map((r, i) => ({ ...r, key: `csv-${nextKey + i}`, result: null })));
+      setNextKey((k) => k + parsed.rows.length);
+      setError(null);
+      setAnnouncement(
+        `${parsed.rows.length} row${parsed.rows.length === 1 ? '' : 's'} loaded${parsed.problems.length ? `, ${parsed.problems.length} with problems` : ''}.`,
+      );
+    },
+    [nextKey],
+  );
+
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 200_000)
+      return setError('That file is too large for a demo batch (200 KB at most).');
+    loadCsv(await file.text());
+    e.target.value = '';
+  };
+
+  const applyResults = useCallback((results: { key: string; result: BatchRow['result'] }[]) => {
+    const byKey = new Map(results.map((r) => [r.key, r.result]));
+    setRows((prev) =>
+      prev.map((r) => (byKey.has(r.key) ? { ...r, result: byKey.get(r.key) ?? null } : r)),
+    );
+  }, []);
+
+  const checkAll = async () => {
+    if (rows.length === 0) return;
+    setChecking(true);
+    const r = await admin.checkBatch(rows.map((row) => toRequest(row)));
+    setChecking(false);
+    if (!r.ok) return setError(r.message);
+    setError(null);
+    applyResults(r.value.results);
+    const count = (d: PayoutDecision) =>
+      r.value.results.filter((x) => x.result?.decision === d).length;
+    setAnnouncement(
+      `Checked ${r.value.results.length} rows: ${count('ALLOW')} allow, ${count('HOLD')} hold, ${count('BLOCK')} block.`,
+    );
+  };
+
+  const recheckOne = async (row: BatchRow, release?: { by: string; why: string }) => {
+    const r = await admin.checkBatch([toRequest(row, release)]);
+    if (!r.ok) return r.message;
+    applyResults(r.value.results);
+    const d = r.value.results[0]?.result?.decision;
+    setAnnouncement(`${row.name}: ${d ? DECISION_TAG[d].text : 'checked'}.`);
+    return null;
+  };
+
+  const recover = async (row: BatchRow) => {
+    const to = row.result?.recoverTo;
+    if (!to) return;
+    const fixed: BatchRow = { ...row, name: to.name, address: to.address, result: null };
+    setRows((prev) => prev.map((r) => (r.key === row.key ? fixed : r)));
+    const problem = await recheckOne(fixed);
+    if (problem) setError(problem);
+  };
+
+  const checked = rows.filter((r) => r.result);
+  const total = (d: PayoutDecision) => checked.filter((r) => r.result?.decision === d);
+  const allowed = total('ALLOW');
+
+  return (
+    <VStack gap={4}>
+      <AccessibilityAnnouncer message={announcement} />
+      <VStack gap={1}>
+        <Text as="h1" font="title2">
+          Payout check
+        </Text>
+        <Text as="p" font="body" color="fgMuted">
+          Every row gets Allow, Hold or Block before anything is sent. Allow means a verified payee
+          at the exact address they verified. Hold means a person has to resolve it first. Block
+          can’t be overridden.
+        </Text>
+      </VStack>
+
+      <PresenterBar
+        passcode={admin.passcode}
+        onPasscode={admin.setPasscode}
+        onReset={async () => {
+          const r = await admin.reset();
+          if (!r.ok) return r.message;
+          setRows([]);
+          setProblems([]);
+          return null;
+        }}
+      />
+
+      <Grid
+        templateColumns="repeat(auto-fit, minmax(min(100%, 360px), 1fr))"
+        gap={4}
+        alignItems="start"
+      >
+        <VStack gap={2} as="section" aria-labelledby="add-rows-heading">
+          <Text as="h2" font="title3" id="add-rows-heading">
+            Add rows
+          </Text>
+          <VStack gap={1}>
+            <label htmlFor={fileId}>
+              <Text as="span" font="label1">
+                Upload a CSV (name, address, amount, memo)
+              </Text>
+            </label>
+            <input id={fileId} type="file" accept=".csv,text/csv" onChange={onFile} />
+          </VStack>
+          <Box>
+            <Button variant="secondary" onClick={() => loadCsv(demoBatchCsv())}>
+              Load the sample batch
+            </Button>
+          </Box>
+          <ManualRow
+            onAdd={(row) => {
+              setRows((prev) => [...prev, { ...row, key: `manual-${nextKey}`, result: null }]);
+              setNextKey((k) => k + 1);
+            }}
+          />
+          {problems.length > 0 && (
+            <VStack gap={0.5} role="alert">
+              <Text as="p" font="label1" color="fgNegative">
+                {problems.length} row{problems.length === 1 ? '' : 's'} could not be read
+              </Text>
+              {problems.map((p) => (
+                <Text as="p" font="label2" key={`${p.line}-${p.message}`}>
+                  Line {p.line}: {p.message}
+                </Text>
+              ))}
+            </VStack>
+          )}
+        </VStack>
+
+        <VStack gap={2} as="section" aria-labelledby="batch-heading">
+          <HStack justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
+            <Text as="h2" font="title3" id="batch-heading">
+              Batch {rows.length > 0 ? `(${rows.length} rows)` : ''}
+            </Text>
+            <Button onClick={() => void checkAll()} disabled={rows.length === 0} loading={checking}>
+              Check {rows.length || ''} rows
+            </Button>
+          </HStack>
+          {error && (
+            <Text as="p" font="label2" color="fgNegative" role="alert">
+              {error}
+            </Text>
+          )}
+          {checked.length > 0 && (
+            <HStack gap={1} alignItems="center" flexWrap="wrap" role="status">
+              {(['ALLOW', 'HOLD', 'BLOCK'] as const).map((d) => (
+                <Tag key={d} colorScheme={DECISION_TAG[d].tone}>
+                  {`${total(d).length} ${DECISION_TAG[d].text}`}
+                </Tag>
+              ))}
+              <Text as="span" font="label2" color="fgMuted">
+                Allowed total: {formatUsdc(allowed.reduce((s, r) => s + r.amount, 0n))} USDC
+              </Text>
+            </HStack>
+          )}
+          {rows.length === 0 ? (
+            <Text as="p" font="body" color="fgMuted">
+              No rows yet. Upload a CSV, load the sample batch, or add a row.
+            </Text>
+          ) : (
+            <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payout rows">
+              {rows.map((row, i) => (
+                <PayoutRowCard
+                  key={row.key}
+                  row={row}
+                  last={i === rows.length - 1}
+                  onRecover={(r) => void recover(r)}
+                  onRelease={(r, by, why) => recheckOne(r, { by, why })}
+                />
+              ))}
+            </VStack>
+          )}
+          {allowed.length > 0 && (
+            <Text as="p" font="label2" color="fgMuted">
+              Paying the allowed rows on Base Sepolia in one approval comes in the next slice.
+              Nothing is sent from this page yet.
+            </Text>
+          )}
+        </VStack>
+      </Grid>
+    </VStack>
+  );
+}
+
+function ManualRow({ onAdd }: { onAdd: (row: Omit<BatchRow, 'key' | 'result'>) => void }) {
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [amount, setAmount] = useState('');
+  const [memo, setMemo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const parsed = parseUsdcAmount(amount);
+    if (!name.trim() || !address.trim()) return setError('Enter a name and an address.');
+    if (!parsed.ok) return setError(AMOUNT_ERROR_TEXT[parsed.error]);
+    onAdd({ name: name.trim(), address: address.trim(), amount: parsed.value, memo: memo.trim() });
+    setName('');
+    setAddress('');
+    setAmount('');
+    setMemo('');
+    setError(null);
+  };
+
+  return (
+    <VStack as="form" gap={1.5} onSubmit={submit} aria-labelledby="manual-row-heading" noValidate>
+      <Text as="h3" font="headline" id="manual-row-heading">
+        Or add a row
+      </Text>
+      <TextInput
+        label="Payee name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoComplete="off"
+      />
+      <TextInput
+        label="Address"
+        placeholder="0x…"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <TextInput
+        label="Amount"
+        suffix="USDC"
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+      <TextInput
+        label="Memo (optional)"
+        value={memo}
+        onChange={(e) => setMemo(e.target.value)}
+        autoComplete="off"
+      />
+      {error && (
+        <Text as="p" font="label2" color="fgNegative" role="alert">
+          {error}
+        </Text>
+      )}
+      <Box>
+        <Button type="submit" variant="secondary">
+          Add row
+        </Button>
+      </Box>
+    </VStack>
+  );
+}

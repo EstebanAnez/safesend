@@ -1,6 +1,7 @@
 import { getAddress, keccak256, toHex } from 'viem';
 import type { Address } from 'viem';
 import type { Org, Payee } from '@/payee/types';
+import { mimic } from './scenarios';
 
 /**
  * The Payee Check demo organization. Every address is synthetic. "Seeded"
@@ -42,3 +43,70 @@ export const DEMO_PAYEES: readonly Payee[] = [
     createdAt: SEEDED_AT,
   },
 ];
+
+const usdc = (n: number) => BigInt(Math.round(n * 1_000_000));
+
+/** Café Yungas has been paid about 250 USDC three times: the per-payee amount baseline (D25). */
+export const DEMO_PAYOUT_HISTORY: readonly { payeeId: string; amount: bigint }[] = [
+  { payeeId: 'cafe-yungas', amount: usdc(240) },
+  { payeeId: 'cafe-yungas', amount: usdc(255) },
+  { payeeId: 'cafe-yungas', amount: usdc(260) },
+];
+
+/** Everything a demo reset restores. */
+export const DEMO_SEED = {
+  org: DEMO_ORG,
+  payees: DEMO_PAYEES,
+  payouts: DEMO_PAYOUT_HISTORY,
+} as const;
+
+const verifiedAddress = (id: string): Address => {
+  const p = DEMO_PAYEES.find((x) => x.id === id);
+  if (!p?.verified) throw new Error(`fixture payee ${id} is not verified`);
+  return p.verified.address;
+};
+
+/** Synthetic attacker addresses for the sample batch. Labelled as such in docs. */
+export const DEMO_ATTACK = {
+  /** 4/4 lookalike of Textiles Sucre's verified address, as if planted or emailed. */
+  textilesLookalike: mimic(verifiedAddress('textiles-sucre'), 4, 4, 'payee-demo-textiles'),
+  /** "We updated our wallet" from a spoofed email: an unrelated address. */
+  cafeEmailedWallet: synth('cafe-emailed-wallet'),
+} as const;
+
+/**
+ * A small payout batch that shows every outcome (S12). The 20-row stage batch
+ * comes with the presenter route (S16).
+ */
+export function demoBatchCsv(): string {
+  const rows: [string, string, string, string][] = [
+    ['Textiles Sucre SRL', verifiedAddress('textiles-sucre'), '1200', 'INV-1041'],
+    ['Café Yungas', verifiedAddress('cafe-yungas'), '260', 'INV-2208'],
+    [
+      'Daniela Quispe (contractor)',
+      verifiedAddress('daniela-quispe'),
+      '800',
+      'November design work',
+    ],
+    [
+      'Café Yungas',
+      verifiedAddress('cafe-yungas'),
+      '2400',
+      'URGENT prepayment (requested by phone)',
+    ],
+    [
+      'Textiles Sucre SRL',
+      DEMO_ATTACK.textilesLookalike,
+      '1200',
+      'INV-1041 (address from email of Dec 6)',
+    ],
+    ['Café Yungas', DEMO_ATTACK.cafeEmailedWallet, '260', '"We updated our wallet" email'],
+    ['Logística Oruro', synth('oruro-real'), '450', 'Freight, first invoice'],
+    ['Andes Freight Co', synth('unknown-vendor'), '3100', 'Invoice from a new sender'],
+  ];
+  return ['name,address,amount,memo', ...rows.map((r) => r.map(csvCell).join(','))].join('\n');
+}
+
+function csvCell(v: string): string {
+  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}

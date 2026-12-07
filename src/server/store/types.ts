@@ -1,5 +1,12 @@
 import type { AuditEvent, Invite, Org, Payee } from '@/payee/types';
 
+/** What a demo reset restores: the org, its payees, and past payouts (for the amount rule). */
+export interface DemoSeed {
+  org: Org;
+  payees: readonly Payee[];
+  payouts?: readonly { payeeId: string; amount: bigint }[];
+}
+
 /**
  * Where Payee Check keeps its state. In-memory for tests, dev and previews;
  * Upstash Redis in production (D25). Server-only: components never import it.
@@ -28,5 +35,5 @@ export interface PayeeStore {
   listPayouts(orgId: string): Promise<{ payeeId: string; amount: bigint }[]>;
 
   /** Wipe the org back to its fixtures (the demo reset). */
-  reset(seed: { org: Org; payees: readonly Payee[] }): Promise<void>;
+  reset(seed: DemoSeed): Promise<void>;
 }

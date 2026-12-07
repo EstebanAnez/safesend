@@ -1,0 +1,216 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { Banner } from '@coinbase/cds-web/banner';
+import { Button } from '@coinbase/cds-web/buttons';
+import { TextInput } from '@coinbase/cds-web/controls';
+import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
+import { Tag } from '@coinbase/cds-web/tag';
+import { Text } from '@coinbase/cds-web/typography';
+import { formatUsdc } from '@/lib/amount';
+import type { CheckResultJson, ReasonJson } from '@/payee/views';
+import { displayAddress } from '@/risk/names';
+import { AddressComparison } from '@/components/AddressComparison/AddressComparison';
+import { DECISION_TAG } from './decisionTag';
+
+export interface BatchRow {
+  key: string;
+  name: string;
+  address: string;
+  amount: bigint;
+  memo: string;
+  result: CheckResultJson | null;
+}
+
+interface Props {
+  row: BatchRow;
+  last: boolean;
+  /** BLOCK recovery: pay the imitated payee at their verified address instead. */
+  onRecover: (row: BatchRow) => void;
+  /** Amount HOLD only: release with who and why. Returns an error message or null. */
+  onRelease: (row: BatchRow, by: string, why: string) => Promise<string | null>;
+}
+
+/** One payout row: decision first, then reasons on demand (D29). */
+export function PayoutRowCard({ row, last, onRecover, onRelease }: Props) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const r = row.result;
+  const tag = r ? DECISION_TAG[r.decision] : null;
+  const lead = r?.reasons[0];
+  const amountHold = r?.decision === 'HOLD' && lead?.code === 'AMOUNT_UNUSUAL';
+
+  return (
+    <Box
+      as="li"
+      padding={1.5}
+      borderedBottom={!last}
+      background={r?.decision === 'BLOCK' ? 'bgNegativeWash' : 'bg'}
+    >
+      <VStack gap={1}>
+        <HStack justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
+          <VStack gap={0.5} minWidth={0}>
+            <HStack gap={1} alignItems="center" flexWrap="wrap">
+              {tag ? (
+                <Tag colorScheme={tag.tone} emphasis="high">
+                  {tag.text}
+                </Tag>
+              ) : (
+                <Tag colorScheme="gray">Not checked</Tag>
+              )}
+              <Text as="p" font="headline">
+                {row.name}
+              </Text>
+            </HStack>
+            <Text as="p" font="label2" mono color="fgMuted">
+              {/^0x[0-9a-fA-F]{40}$/.test(row.address)
+                ? displayAddress(row.address as `0x${string}`)
+                : row.address}
+              {row.memo ? ` · ${row.memo}` : ''}
+            </Text>
+            {lead && (
+              <Text as="p" font="label2">
+                {lead.title}
+              </Text>
+            )}
+          </VStack>
+          <HStack gap={1} alignItems="center">
+            <Text as="p" font="headline">
+              {formatUsdc(row.amount)} USDC
+            </Text>
+            {r && (
+              <Button
+                compact
+                variant="secondary"
+                onClick={() => setOpen((v) => !v)}
+                aria-expanded={open}
+                aria-controls={detailsId}
+                accessibilityLabel={`${open ? 'Hide' : 'Show'} reasons for ${row.name}, ${formatUsdc(row.amount)} USDC`}
+              >
+                {open ? 'Hide' : 'Why?'}
+              </Button>
+            )}
+          </HStack>
+        </HStack>
+
+        {/* `hidden` on a plain div: a CDS stack's display class would override it. */}
+        <div id={detailsId} hidden={!open}>
+          {r && (
+            <VStack gap={1.5} paddingTop={1}>
+              {r.reasons.map((reason) => (
+                <ReasonView key={reason.code + reason.title} reason={reason} />
+              ))}
+              {r.decision === 'BLOCK' && r.recoverTo && (
+                <Box>
+                  <Button onClick={() => onRecover(row)}>
+                    Pay {r.recoverTo.name} at their verified address instead
+                  </Button>
+                </Box>
+              )}
+              {r.decision === 'BLOCK' && (
+                <Text as="p" font="label2" color="fgMuted">
+                  A block can’t be released.
+                </Text>
+              )}
+              {amountHold && (
+                <ReleaseForm name={row.name} onRelease={(by, why) => onRelease(row, by, why)} />
+              )}
+            </VStack>
+          )}
+        </div>
+      </VStack>
+    </Box>
+  );
+}
+
+function ReasonView({ reason }: { reason: ReasonJson }) {
+  const variant =
+    reason.severity === 'block'
+      ? 'error'
+      : reason.severity === 'hold'
+        ? 'warning'
+        : 'informational';
+  return (
+    <VStack gap={1}>
+      {reason.comparison && (
+        <AddressComparison
+          comparison={reason.comparison}
+          candidateLabel="In this payout"
+          anchorLabel={reason.imitatedName ?? 'Verified address'}
+        />
+      )}
+      <Banner
+        variant={variant}
+        startIcon={variant === 'error' ? 'error' : variant === 'warning' ? 'warning' : 'info'}
+        startIconAccessibilityLabel={
+          variant === 'error' ? 'Blocked' : variant === 'warning' ? 'Held' : 'Note'
+        }
+        styleVariant="contextual"
+        title={
+          <Text as="p" font="label1">
+            {reason.title}
+          </Text>
+        }
+      >
+        <Text as="p" font="label2">
+          {reason.explanation}
+        </Text>
+      </Banner>
+    </VStack>
+  );
+}
+
+function ReleaseForm({
+  name,
+  onRelease,
+}: {
+  name: string;
+  onRelease: (by: string, why: string) => Promise<string | null>;
+}) {
+  const [by, setBy] = useState('');
+  const [why, setWhy] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <VStack gap={1} padding={1.5} borderRadius={300} background="bgAlternate">
+      <Text as="p" font="label1">
+        Release this amount hold
+      </Text>
+      <Text as="p" font="label2" color="fgMuted">
+        Only the amount can be released, and it’s logged with your name and reason. The address
+        checks still apply.
+      </Text>
+      <TextInput
+        label={`Approved by (payment to ${name})`}
+        value={by}
+        onChange={(e) => setBy(e.target.value)}
+        autoComplete="name"
+      />
+      <TextInput
+        label="Why this amount is expected"
+        placeholder="Annual prepayment, PO 2291 signed by the CFO"
+        value={why}
+        onChange={(e) => setWhy(e.target.value)}
+        autoComplete="off"
+      />
+      {error && (
+        <Text as="p" font="label2" color="fgNegative" role="alert">
+          {error}
+        </Text>
+      )}
+      <Box>
+        <Button
+          compact
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(await onRelease(by, why));
+            setBusy(false);
+          }}
+        >
+          Release with this note
+        </Button>
+      </Box>
+    </VStack>
+  );
+}

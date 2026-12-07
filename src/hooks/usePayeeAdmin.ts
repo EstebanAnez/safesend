@@ -1,12 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { CheckResultJson } from '@/payee/views';
 
 /**
  * Presenter actions. The passcode is typed by the presenter and kept in this
  * tab's sessionStorage only; it is checked server-side against DEMO_ADMIN_KEY.
  */
 const STORAGE_KEY = 'safesend-presenter-passcode';
+
+/** One payout row as the batch-check route expects it (amount in USDC, e.g. "1200.5"). */
+export interface BatchRowRequest {
+  key: string;
+  name: string;
+  address: string;
+  amount: string;
+  memo?: string;
+  amountRelease?: { by: string; why: string };
+}
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -53,6 +64,13 @@ export function usePayeeAdmin() {
     [call],
   );
   const reset = useCallback(() => call<{ ok: true }>('/api/payee/reset'), [call]);
+  const checkBatch = useCallback(
+    (rows: BatchRowRequest[]) =>
+      call<{ results: { key: string; result: CheckResultJson }[] }>('/api/payee/payouts/check', {
+        rows,
+      }),
+    [call],
+  );
   const changeLink = useCallback(
     (payeeId: string) =>
       call<{ token: string }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/change-link`),
@@ -67,5 +85,14 @@ export function usePayeeAdmin() {
     [call],
   );
 
-  return { passcode, setPasscode, createPayee, newLink, reset, changeLink, manualReverify };
+  return {
+    passcode,
+    setPasscode,
+    createPayee,
+    newLink,
+    reset,
+    changeLink,
+    manualReverify,
+    checkBatch,
+  };
 }

@@ -182,6 +182,11 @@ describe('checkPayout: BLOCK (no override)', () => {
       name: 'Textiles Sucre SRL',
       address: TEXTILES,
     });
+    // Business wording: the legitimate path is the two-key change, not "add a contact".
+    expect(r.reasons[0]?.explanation).toMatch(
+      /ask them to approve the change from their verified wallet\.$/,
+    );
+    expect(r.reasons[0]?.explanation).not.toMatch(/contact/);
   });
 
   it('a lookalike of ANY verified payee beats HOLD, even under an unknown or unverified name', () => {
