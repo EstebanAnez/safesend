@@ -22,6 +22,7 @@
     "check:6492": "node --env-file-if-exists=.env.local --import tsx scripts/check-erc6492.ts"
   },
   "dependencies": {
+    "@base-org/account": "^2.6.0",
     "@coinbase/cds-icons": "^5",
     "@coinbase/cds-illustrations": "^4",
     "@coinbase/cds-web": "^9",
@@ -29,6 +30,7 @@
     "@tanstack/react-query": "^5.108.3",
     "framer-motion": "^10",
     "next": "15.4.8",
+    "qrcode": "^1.5.4",
     "react": "19.1.2",
     "react-dom": "19.1.2",
     "viem": "^2.58.4",
@@ -43,6 +45,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/node": "^22",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",

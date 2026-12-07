@@ -1,0 +1,58 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+/**
+ * Presenter actions. The passcode is typed by the presenter and kept in this
+ * tab's sessionStorage only; it is checked server-side against DEMO_ADMIN_KEY.
+ */
+const STORAGE_KEY = 'safesend-presenter-passcode';
+
+export type AdminResult<T> = { ok: true; value: T } | { ok: false; message: string };
+
+export function usePayeeAdmin() {
+  const [passcode, setPasscodeState] = useState('');
+  useEffect(() => {
+    setPasscodeState(sessionStorage.getItem(STORAGE_KEY) ?? '');
+  }, []);
+  const setPasscode = useCallback((value: string) => {
+    setPasscodeState(value);
+    sessionStorage.setItem(STORAGE_KEY, value);
+  }, []);
+
+  const call = useCallback(
+    async <T>(path: string, body?: unknown): Promise<AdminResult<T>> => {
+      try {
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-demo-admin-key': passcode },
+          body: JSON.stringify(body ?? {}),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+        return res.ok
+          ? { ok: true, value: data }
+          : { ok: false, message: data.error ?? `HTTP ${res.status}` };
+      } catch {
+        return { ok: false, message: 'Network error. Check the connection and try again.' };
+      }
+    },
+    [passcode],
+  );
+
+  const createPayee = useCallback(
+    (name: string, expectedAddress: string) =>
+      call<{ payee: { id: string; name: string }; token: string }>('/api/payee/payees', {
+        name,
+        expectedAddress,
+      }),
+    [call],
+  );
+  const newLink = useCallback(
+    (payeeId: string) =>
+      call<{ token: string }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/invite`),
+    [call],
+  );
+  const reset = useCallback(() => call<{ ok: true }>('/api/payee/reset'), [call]);
+
+  return { passcode, setPasscode, createPayee, newLink, reset };
+}

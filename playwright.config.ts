@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3100;
+/** Test-only presenter passcode for the e2e server. Not a secret; never the production value. */
+export const E2E_ADMIN_KEY = 'e2e-presenter-passcode';
 
 export default defineConfig({
   testDir: './e2e',
@@ -20,6 +22,7 @@ export default defineConfig({
     command: process.env.CI ? `npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
+    env: { DEMO_ADMIN_KEY: E2E_ADMIN_KEY },
     timeout: 180_000,
   },
 });

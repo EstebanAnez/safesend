@@ -492,3 +492,36 @@ From the review of the live demo (2026-11-24).
 - **Releasing a HOLD:** only an amount HOLD, with a logged note of who approved it and why. An
   unverified payee or an address change is resolved only by verification. A BLOCK is never
   released.
+
+## D27. Payees and verification (S10): wallet, polling, limits, passcode
+
+- **Wallet connector: Base Account** (`baseAccount` from `wagmi/connectors`, package
+  `@base-org/account`). Coinbase Developer Platform's wagmi setup uses it and calls it "the
+  current recommendation for interacting with Coinbase Wallet". The older `coinbaseWallet`
+  connector (smart-wallet-only preference) is not deprecated but is not recommended for new work.
+  Not yet confirmed in the docs, so tested by hand: creating an account with a passkey in a mobile
+  browser, and Base Sepolia support. WalletConnect comes after Base Account works (product owner's
+  call).
+- **The wallet SDK loads only where it's used.** `/business/verify/[token]` loads it in the browser
+  (`next/dynamic`, `ssr: false`). The SDK's Node entry imports `@coinbase/cdp-sdk` and its
+  optional `@x402` peers, so the server build aliases `@base-org/account` to an empty module. The
+  browser build is unchanged. `/demo` and `/` never ship it (their bundle sizes are unchanged). Build
+  warnings from connectors we don't use (MetaMask, Safe, WalletConnect, Tempo) are silenced by
+  exact module name only.
+- **The vendor never chooses what is signed.** The page rebuilds the EIP-712 message from the
+  invite with the same pure function the server uses (`verificationTypedData`), and shows the
+  statement before the wallet prompt. It says plainly: a free message, not a transaction.
+- **Polling:** the dashboard polls `/api/payee/state` every 1.5 seconds only while a payee it just
+  invited hasn't signed and the tab is visible. It stops after the verification (e2e: no requests in
+  the 4 seconds after). The vendor page never polls.
+- **Rate limits (open vendor routes):** 300 requests per minute per IP and 15 per minute per invite
+  link. Per-IP alone was wrong: at a venue every phone on the same Wi-Fi shares one public IP, and an
+  e2e run with a 20-per-minute limit locked tests out the same way. Limits are per process (several
+  serverless instances raise the effective limit), which is fine for a demo.
+- **Presenter passcode:** create payee, new link and reset need `x-demo-admin-key` to match
+  `DEMO_ADMIN_KEY` (server-only, constant-time comparison). Unset in production, payer actions are
+  refused; unset locally, they're allowed. The passcode lives in the presenter's tab
+  (sessionStorage) only. e2e uses a fixed test value (`playwright.config.ts`), never the real one.
+- **Storage:** in-memory until Upstash is connected, so on Vercel production a verification made on
+  one serverless instance may not be visible on another yet. Cross-device verification on the live
+  site waits for the Upstash pause.

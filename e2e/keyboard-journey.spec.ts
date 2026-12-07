@@ -225,6 +225,8 @@ test.describe('reduced motion', () => {
     await page.goto('/demo/clean-wallet');
     await tabTo(page, page.getByRole('button', { name: 'Send to Lucía (sister)' }));
     await page.keyboard.press('Enter');
+    // Focus moves to Amount on the next frame; typing before that loses the keystrokes.
+    await expect(page.getByLabel('Amount')).toBeFocused();
     await page.keyboard.type('50');
     await page.keyboard.press('Enter');
     await tabTo(page, page.getByRole('button', { name: 'Send 50 USDC (simulated)' }));
