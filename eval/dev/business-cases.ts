@@ -245,9 +245,9 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
   {
     id: 'B-20',
     label: 'legit',
-    expected: 'HOLD',
+    expected: 'ALLOW',
     rationale:
-      'D11 global fallback: the first 1,200 USDC invoice to a supplier with no history of its own is held, because the org median (smaller vendors) is ~200. Open question for the product owner.',
+      'Per-payee amount rule (D25): the first 1,200 USDC invoice to a supplier with no history of its own is allowed, with a "first payout" note. Smaller payouts to other payees are not its baseline.',
     row: { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(1200) },
   },
 ];

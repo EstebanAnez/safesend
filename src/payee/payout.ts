@@ -17,7 +17,8 @@ import type { Org, Payee, VerificationMethod } from './types';
  *   contract, the payer itself, the wrong chain or token, or a lookalike of
  *   ANY verified payee (D23: no override). Verified payees are the anchors.
  * - HOLD: the payee is unknown or unverified, the address isn't the one the
- *   payee verified, or the amount is far above this payee's history (D11).
+ *   payee verified, or the amount is far above this payee's own history (D11,
+ *   per payee only: fewer than 3 payouts means no amount signal; D25).
  *   Only the amount HOLD can be released, with a logged note.
  * - ALLOW: a verified payee, the exact verified address, nothing else.
  */
@@ -31,6 +32,7 @@ export type PayoutCode =
   | 'ADDRESS_NOT_VERIFIED'
   | 'AMOUNT_UNUSUAL'
   | 'AMOUNT_RELEASED'
+  | 'FIRST_PAYOUT'
   | 'VERIFIED_MATCH';
 
 export interface PayoutReason {
@@ -189,16 +191,22 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
     });
   }
 
-  // 3. Unusual amount for this payee (D11).
+  // 3. Unusual amount for THIS payee only (D25). Businesses pay suppliers of very
+  // different sizes, so the org-wide median is not a baseline: with fewer than
+  // `amountRecipientMinSends` payouts to this payee there is no amount signal.
   const toPayee = ctx.history.filter((h) => h.payeeId === payee.id).map((h) => h.amount);
-  const baseline = amountBaseline(
-    toPayee,
-    ctx.history.map((h) => h.amount),
-    ctx.config,
-  );
+  const baseline = amountBaseline(toPayee, [], ctx.config);
   const reasons: PayoutReason[] = [];
+  if (toPayee.length === 0) {
+    reasons.push({
+      code: 'FIRST_PAYOUT',
+      severity: 'info',
+      title: `First payout to ${payee.name}`,
+      explanation: `There is no payment history with ${payee.name} yet, so SafeSend can't compare the amount. Check it against the invoice.`,
+    });
+  }
   if (baseline && exceedsBaseline(row.amount, baseline.reference, ctx.config)) {
-    const usual = `${formatUsdc(baseline.reference)} USDC ${baseline.scope === 'recipient' ? `(${payee.name}'s usual payment)` : '(your median payout)'}`;
+    const usual = `${formatUsdc(baseline.reference)} USDC (${payee.name}'s usual payment)`;
     if (!ctx.amountRelease) {
       return hold(base, {
         code: 'AMOUNT_UNUSUAL',

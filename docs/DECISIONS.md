@@ -461,10 +461,13 @@ From the review of the live demo (2026-11-24).
   "unavailable", never as an invalid signature. `BASE_SEPOLIA_RPC_URL` is server-only;
   `npm run check:6492` verifies a real counterfactual signature against it and refuses the public
   endpoint.
-- **Amount HOLD reuses D11** (now `src/risk/amount.ts`, shared with the engine). **Open question:**
-  D11's global fallback means the first large invoice to a supplier with no history of its own is
-  held when the org's other payouts are small (dev case B-20). Keep it, or use per-payee history
-  only for businesses?
+- **Amount HOLD: D11's rule, per payee only** (`src/risk/amount.ts`, shared with the engine).
+  More than 5× the median of this payee's own payouts, once there are at least 3 of them; otherwise
+  no amount signal. Businesses pay suppliers of very different sizes, so the org-wide median is not
+  a baseline: with it, the first large invoice to a new supplier was held because other payouts were
+  small (dev case B-20). The first payout to a payee shows an informational "First payout to [name]"
+  note instead. Decided by the product owner on 2026-12-07; the consumer engine keeps D11's global
+  fallback.
 - **Business dev set:** 20 synthetic cases in `eval/dev/business-cases.ts`, reported by
   `npm run eval` as raw counts. Dev only, never a holdout; the CI regression guard stays on holdout
   v1.

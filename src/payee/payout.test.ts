@@ -141,6 +141,27 @@ describe('checkPayout: HOLD', () => {
     expect(released.reasons.map((r) => r.code)).toEqual(['VERIFIED_MATCH', 'AMOUNT_RELEASED']);
   });
 
+  it('per payee only: history with other payees is not a baseline (D25)', () => {
+    // The org usually pays Café ~200; Textiles has no history of its own.
+    const history = [200, 180, 220].map((n) => ({ payeeId: 'cafe', amount: usdc(n) }));
+    const first = checkPayout(
+      { payeeId: 'textiles', address: TEXTILES, amount: usdc(1200) },
+      ctx({ history }),
+    );
+    expect(first.decision).toBe('ALLOW');
+    expect(first.reasons.map((r) => r.code)).toEqual(['VERIFIED_MATCH', 'FIRST_PAYOUT']);
+    expect(first.reasons[1]?.title).toBe('First payout to Textiles Sucre SRL');
+
+    // Two payouts to this payee: still no amount signal, and no "first payout" note.
+    const two = [100, 100].map((n) => ({ payeeId: 'textiles', amount: usdc(n) }));
+    const r = checkPayout(
+      { payeeId: 'textiles', address: TEXTILES, amount: usdc(5000) },
+      ctx({ history: two }),
+    );
+    expect(r.decision).toBe('ALLOW');
+    expect(r.reasons.map((x) => x.code)).toEqual(['VERIFIED_MATCH']);
+  });
+
   it('a release never applies to anything but the amount', () => {
     const r = checkPayout(
       { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(5) },
