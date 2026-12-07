@@ -1,15 +1,26 @@
 import { randomBytes } from 'node:crypto';
 import type { Address, Hex } from 'viem';
 import {
+  CHANGE_INVITE_TTL_SECONDS,
   VERIFY_INVITE_TTL_SECONDS,
+  applyChangeApproval,
+  applyManualReverification,
   applyVerification,
+  checkChangeApproval,
+  checkManualReverification,
   checkVerification,
   continuityErrorText,
 } from '@/payee/continuity';
-import { verificationTypedData } from '@/payee/eip712';
+import { changeTypedData, verificationTypedData } from '@/payee/eip712';
 import type { Invite, Org, Payee } from '@/payee/types';
 import { payeeView } from '@/payee/views';
-import type { InviteView, OrgState, PayeeView } from '@/payee/views';
+import type {
+  ChangeApproved,
+  ChangeInviteView,
+  InviteView,
+  OrgState,
+  PayeeView,
+} from '@/payee/views';
 import { parseAddress } from '@/risk/address';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { audit } from './audit';
@@ -255,4 +266,213 @@ export async function resetDemo(
     summary: 'Demo reset to its fixtures',
     data: {},
   });
+}
+
+// --- Change of address with key continuity (D26) ------------------------------
+
+/** A one-time link (24 hours) for a verified payee to approve a new address from the current one. */
+export async function createChangeInvite(
+  store: PayeeStore,
+  params: { orgId: string; payeeId: string; now: number },
+): Promise<ServiceResult<Invite>> {
+  const payee = await store.getPayee(params.orgId, params.payeeId);
+  if (!payee) return fail(404, 'No such payee.');
+  if (!payee.verified) {
+    return fail(
+      409,
+      `${payee.name} hasn't verified a wallet yet, so there is nothing to change. Send a verification link instead.`,
+    );
+  }
+  const invite: Invite = {
+    token: newToken(),
+    orgId: params.orgId,
+    payeeId: params.payeeId,
+    purpose: 'change',
+    nonce: newNonce(),
+    issuedAt: params.now,
+    expiresAt: params.now + CHANGE_INVITE_TTL_SECONDS,
+    usedAt: null,
+  };
+  await store.saveInvite(invite);
+  await audit(store, {
+    orgId: params.orgId,
+    kind: 'invite-created',
+    payeeId: params.payeeId,
+    at: params.now,
+    summary: `Address change link created for ${payee.name}`,
+    data: { purpose: 'change', expiresAt: String(invite.expiresAt) },
+  });
+  return { ok: true, value: invite };
+}
+
+export async function getChangeInviteView(
+  store: PayeeStore,
+  token: string,
+  now: number,
+): Promise<ChangeInviteView | null> {
+  const invite = await store.getInvite(token);
+  if (!invite || invite.purpose !== 'change') return null;
+  const [org, payee] = await Promise.all([
+    store.getOrg(invite.orgId),
+    store.getPayee(invite.orgId, invite.payeeId),
+  ]);
+  if (!org || !payee?.verified) return null;
+  return {
+    token,
+    state: invite.usedAt !== null ? 'used' : now >= invite.expiresAt ? 'expired' : 'open',
+    org: { id: org.id, name: org.name },
+    payee: { id: payee.id, name: payee.name, currentAddress: payee.verified.address },
+    invite: { nonce: invite.nonce, issuedAt: invite.issuedAt, expiresAt: invite.expiresAt },
+  };
+}
+
+/**
+ * Step 1 of a change: the CURRENT verified wallet signs an AddressChange naming
+ * the new address. Payouts still go only to the old address. Returns the
+ * one-time link the NEW wallet uses to finish (step 2 is an ordinary
+ * verification that completes the change).
+ */
+export async function submitChangeApproval(
+  store: PayeeStore,
+  verifier: TypedDataVerifier | null,
+  params: {
+    token: string;
+    currentWallet: string;
+    newAddress: string;
+    signature: string;
+    now: number;
+  },
+): Promise<ServiceResult<ChangeApproved>> {
+  const { token, now } = params;
+  if (!/^0x[0-9a-fA-F]+$/.test(params.signature) || params.signature.length > SIGNATURE_MAX_CHARS) {
+    return fail(400, 'That signature is not in a format SafeSend can read.');
+  }
+  const signature = params.signature as Hex;
+  const invite = await store.getInvite(token);
+  if (!invite) return fail(404, 'This link is not valid. Ask the payer for a new one.');
+  const [org, payee, payees] = await Promise.all([
+    store.getOrg(invite.orgId),
+    store.getPayee(invite.orgId, invite.payeeId),
+    store.listPayees(invite.orgId),
+  ]);
+  if (!org || !payee) return fail(404, 'This link is not valid. Ask the payer for a new one.');
+
+  const rejected = async (status: number, message: string, reason: string) => {
+    await audit(store, {
+      orgId: org.id,
+      kind: 'verification-rejected',
+      payeeId: payee.id,
+      at: now,
+      summary: `Address change for ${payee.name} refused: ${reason}`,
+      data: {
+        step: 'approval',
+        signer: params.currentWallet.slice(0, 64),
+        newAddress: params.newAddress.slice(0, 64),
+        reason,
+      },
+    });
+    return fail(status, message);
+  };
+
+  const check = checkChangeApproval({
+    org,
+    payees,
+    payeeId: payee.id,
+    payee,
+    invite,
+    currentWallet: params.currentWallet,
+    newAddress: params.newAddress,
+    now,
+    config: DEFAULT_RISK_CONFIG,
+  });
+  if (!check.ok) {
+    const status = check.error.code === 'invite' && check.error.problem === 'used' ? 409 : 400;
+    return rejected(status, continuityErrorText(check.error), check.error.code);
+  }
+  const { currentWallet, newAddress } = check.value;
+
+  const sig = await verifyPayeeSignature({
+    address: currentWallet,
+    signature,
+    typedData: changeTypedData(org, payee, invite, currentWallet, newAddress),
+    verifier,
+  });
+  if (!sig.ok) {
+    if (sig.reason === 'unavailable') {
+      return fail(503, 'SafeSend couldn’t check the signature right now. Try again in a moment.');
+    }
+    return rejected(
+      400,
+      'This signature doesn’t come from the verified wallet. Sign from the wallet that is verified now.',
+      'bad-signature',
+    );
+  }
+  if (!(await store.consumeInvite(token, now))) {
+    return fail(409, 'This link was already used. Ask the payer for a new one.');
+  }
+
+  const completion = await createVerifyInvite(store, {
+    orgId: org.id,
+    payeeId: payee.id,
+    now,
+    expectedAddress: newAddress,
+    completesChange: true,
+  });
+  const updated = applyChangeApproval(payee, newAddress, signature, completion.token, now);
+  await store.savePayee(updated);
+  await audit(store, {
+    orgId: org.id,
+    kind: 'change-approved-by-old-key',
+    payeeId: payee.id,
+    at: now,
+    summary: `${payee.name} approved moving to a new address from the verified wallet. Waiting for the new wallet to verify.`,
+    data: { from: currentWallet, to: newAddress, signer: sig.kind },
+  });
+  return { ok: true, value: { payee: payeeView(updated), completionToken: completion.token } };
+}
+
+/**
+ * Lost key: the payer re-verifies a new address out of band. Weaker than a
+ * signature, always labelled as such, and logged with who approved it and how.
+ */
+export async function manualReverify(
+  store: PayeeStore,
+  params: {
+    orgId: string;
+    payeeId: string;
+    newAddress: string;
+    note: string;
+    by: string;
+    now: number;
+  },
+): Promise<ServiceResult<PayeeView>> {
+  const [org, payee, payees] = await Promise.all([
+    store.getOrg(params.orgId),
+    store.getPayee(params.orgId, params.payeeId),
+    store.listPayees(params.orgId),
+  ]);
+  if (!org || !payee) return fail(404, 'No such payee.');
+  const check = checkManualReverification({
+    org,
+    payees,
+    payeeId: payee.id,
+    payee,
+    newAddress: params.newAddress,
+    note: params.note,
+    by: params.by,
+    config: DEFAULT_RISK_CONFIG,
+  });
+  if (!check.ok) return fail(400, continuityErrorText(check.error));
+  const { address, note, by } = check.value;
+  const updated = applyManualReverification(payee, address, note, by, params.now);
+  await store.savePayee(updated);
+  await audit(store, {
+    orgId: org.id,
+    kind: 'manual-reverification',
+    payeeId: payee.id,
+    at: params.now,
+    summary: `${payee.name} re-verified manually by ${by} (weaker than a signature)`,
+    data: { from: payee.verified?.address ?? '', to: address, by, note },
+  });
+  return { ok: true, value: payeeView(updated) };
 }

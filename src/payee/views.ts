@@ -44,3 +44,18 @@ export interface InviteView {
     'nonce' | 'issuedAt' | 'expiresAt' | 'purpose' | 'expectedAddress' | 'completesChange'
   >;
 }
+
+/** What the payee's phone needs to approve a change from their CURRENT wallet (D26). */
+export interface ChangeInviteView {
+  token: string;
+  state: 'open' | 'used' | 'expired';
+  org: Pick<Org, 'id' | 'name'>;
+  payee: { id: string; name: string; currentAddress: Address };
+  invite: Pick<Invite, 'nonce' | 'issuedAt' | 'expiresAt'>;
+}
+
+/** After the old key approved: the link the NEW wallet uses to finish the change. */
+export interface ChangeApproved {
+  payee: PayeeView;
+  completionToken: string;
+}

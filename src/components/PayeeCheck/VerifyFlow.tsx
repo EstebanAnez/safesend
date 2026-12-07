@@ -70,11 +70,14 @@ export function VerifyFlow({ token }: { token: string }) {
     <VStack gap={3}>
       <VStack gap={1}>
         <Text as="h1" font="title2">
-          {org.name} wants to pay you as {payee.name}
+          {inv.completesChange
+            ? `Verify your new wallet for ${org.name}`
+            : `${org.name} wants to pay you as ${payee.name}`}
         </Text>
         <Text as="p" font="body" color="fgMuted">
-          Prove this is your wallet by signing a free message. It is not a transaction: no fees, and
-          nothing leaves your wallet.
+          {inv.completesChange
+            ? 'Your current wallet already approved this change. Sign from the new wallet to finish it: until you do, payments keep going to the current one.'
+            : 'Prove this is your wallet by signing a free message. It is not a transaction: no fees, and nothing leaves your wallet.'}
         </Text>
       </VStack>
 

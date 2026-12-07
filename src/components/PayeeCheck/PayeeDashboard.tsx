@@ -7,50 +7,82 @@ import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
+import type { Address } from 'viem';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import type { PayeeView } from '@/payee/views';
 import { focusWhenShown } from '@/components/a11y/focus';
 import { AddPayeeForm } from './AddPayeeForm';
 import { InviteCard } from './InviteCard';
+import { ManualReverifyForm } from './ManualReverifyForm';
 import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
 
-/** The payer's view of Payee Check (D25): payees, links, live verification. */
+/** What the right-hand panel is doing for one payee. */
+type Task =
+  | { kind: 'verify'; payeeId: string; name: string; token: string }
+  /** `from` is the verified address when the change started: done once it has moved. */
+  | { kind: 'change'; payeeId: string; name: string; token: string; from: Address | null }
+  | { kind: 'manual'; payeeId: string; name: string };
+
+type Progress = 'waiting' | 'approved-by-old-key' | 'done';
+
+function progressOf(task: Task, payee: PayeeView | undefined): Progress {
+  if (!payee || task.kind === 'manual') return 'waiting';
+  if (task.kind === 'verify') return payee.status === 'verified' ? 'done' : 'waiting';
+  if (payee.status === 'change-pending') return 'approved-by-old-key';
+  const moved = payee.status === 'verified' && payee.verifiedAddress !== task.from;
+  return moved && payee.method === 'signature' ? 'done' : 'waiting';
+}
+
+/** The payer's view of Payee Check (D25–D27): payees, links, live verification and changes. */
 export function PayeeDashboard() {
   const admin = usePayeeAdmin();
-  const [active, setActive] = useState<{ payeeId: string; name: string; token: string } | null>(
-    null,
-  );
+  const [task, setTask] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [justVerified, setJustVerified] = useState<ReadonlySet<string>>(new Set());
-  const inviteRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  // Poll only while the payee we just invited hasn't signed (and only in a visible tab).
+  // Poll only while a link we just created is waiting for the payee (and the tab is visible).
   const [watching, setWatching] = useState(false);
   const { state, refresh } = usePayeeOrg({ watch: watching });
 
-  const activePayee = useMemo(
+  const taskPayee = useMemo(
     () =>
-      state.status === 'success' && active
-        ? state.data.payees.find((p) => p.id === active.payeeId)
+      state.status === 'success' && task
+        ? state.data.payees.find((p) => p.id === task.payeeId)
         : undefined,
-    [state, active],
+    [state, task],
   );
-  const activeVerified = activePayee?.status === 'verified';
+  const progress: Progress = task ? progressOf(task, taskPayee) : 'waiting';
 
+  const lastProgress = useRef<Progress>('waiting');
   useEffect(() => {
-    if (!active || !activeVerified || !watching) return;
-    setWatching(false);
-    setJustVerified((prev) => new Set(prev).add(active.payeeId));
-    setAnnouncement(`${active.name} verified their wallet.`);
-  }, [active, activeVerified, watching]);
+    if (!task || progress === lastProgress.current) return;
+    lastProgress.current = progress;
+    if (progress === 'approved-by-old-key') {
+      setAnnouncement(
+        `${task.name} approved the change from their verified wallet. Waiting for the new wallet.`,
+      );
+    }
+    if (progress === 'done') {
+      setWatching(false);
+      setJustVerified((prev) => new Set(prev).add(task.payeeId));
+      setAnnouncement(
+        task.kind === 'change'
+          ? `${task.name} moved to a new address, approved by both wallets.`
+          : `${task.name} verified their wallet.`,
+      );
+    }
+  }, [task, progress]);
 
-  const showInvite = useCallback((payeeId: string, name: string, token: string) => {
-    setActive({ payeeId, name, token });
-    setWatching(true);
-    requestAnimationFrame(() => focusWhenShown(inviteRef.current));
+  const startTask = useCallback((next: Task) => {
+    lastProgress.current = 'waiting';
+    setTask(next);
+    setWatching(next.kind !== 'manual');
+    setError(null);
+    requestAnimationFrame(() => focusWhenShown(panelRef.current));
   }, []);
 
   const addPayee = useCallback(
@@ -58,37 +90,72 @@ export function PayeeDashboard() {
       const r = await admin.createPayee(name, expected);
       if (!r.ok) return r.message;
       await refresh();
-      showInvite(r.value.payee.id, r.value.payee.name, r.value.token);
+      startTask({
+        kind: 'verify',
+        payeeId: r.value.payee.id,
+        name: r.value.payee.name,
+        token: r.value.token,
+      });
       setAnnouncement(`${r.value.payee.name} added. Verification link ready.`);
       return null;
     },
-    [admin, refresh, showInvite],
+    [admin, refresh, startTask],
   );
 
   const newLink = useCallback(
     async (p: PayeeView) => {
       const r = await admin.newLink(p.id);
       if (!r.ok) return setError(r.message);
-      setError(null);
-      showInvite(p.id, p.name, r.value.token);
+      startTask({ kind: 'verify', payeeId: p.id, name: p.name, token: r.value.token });
     },
-    [admin, showInvite],
+    [admin, startTask],
+  );
+
+  const changeLink = useCallback(
+    async (p: PayeeView) => {
+      const r = await admin.changeLink(p.id);
+      if (!r.ok) return setError(r.message);
+      startTask({
+        kind: 'change',
+        payeeId: p.id,
+        name: p.name,
+        token: r.value.token,
+        from: p.verifiedAddress,
+      });
+    },
+    [admin, startTask],
+  );
+
+  const lostKey = useCallback(
+    (p: PayeeView) => startTask({ kind: 'manual', payeeId: p.id, name: p.name }),
+    [startTask],
+  );
+
+  const submitManual = useCallback(
+    async (body: { newAddress: string; note: string; by: string }) => {
+      if (task?.kind !== 'manual') return null;
+      const r = await admin.manualReverify(task.payeeId, body);
+      if (!r.ok) return r.message;
+      await refresh();
+      setJustVerified((prev) => new Set(prev).add(task.payeeId));
+      setAnnouncement(`${task.name} re-verified manually. Marked as weaker than a signature.`);
+      setTask(null);
+      return null;
+    },
+    [admin, refresh, task],
   );
 
   const reset = useCallback(async () => {
     const r = await admin.reset();
     if (!r.ok) return r.message;
-    setActive(null);
+    setTask(null);
     setWatching(false);
     setJustVerified(new Set());
     await refresh();
     return null;
   }, [admin, refresh]);
 
-  const url =
-    active && typeof window !== 'undefined'
-      ? `${window.location.origin}/business/verify/${encodeURIComponent(active.token)}`
-      : '';
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   return (
     <VStack gap={4}>
@@ -103,7 +170,8 @@ export function PayeeDashboard() {
         </Text>
         <Text as="p" font="body" color="fgMuted">
           Each payee proves they control their wallet by signing a free message from it. A name
-          never makes an address trusted on its own; only that signature does.
+          never makes an address trusted on its own; only that signature does. Changing a verified
+          address needs both the old and the new wallet to sign.
         </Text>
       </VStack>
 
@@ -142,14 +210,28 @@ export function PayeeDashboard() {
             </Banner>
           )}
           {state.status === 'success' && (
-            <PayeeList payees={state.data.payees} highlight={justVerified} onNewLink={newLink} />
+            <PayeeList
+              payees={state.data.payees}
+              highlight={justVerified}
+              onNewLink={newLink}
+              onChange={changeLink}
+              onLostKey={lostKey}
+            />
           )}
         </VStack>
 
         <VStack gap={3}>
-          {active && (
-            <Box ref={inviteRef}>
-              <InviteCard payeeName={active.name} url={url} verified={activeVerified} />
+          {task && (
+            <Box ref={panelRef}>
+              {task.kind === 'manual' ? (
+                <ManualReverifyForm
+                  payeeName={task.name}
+                  onSubmit={submitManual}
+                  onCancel={() => setTask(null)}
+                />
+              ) : (
+                <InviteCard {...cardCopy(task, progress, origin)} />
+              )}
             </Box>
           )}
           <AddPayeeForm onAdd={addPayee} />
@@ -157,4 +239,50 @@ export function PayeeDashboard() {
       </Grid>
     </VStack>
   );
+}
+
+function cardCopy(
+  task: Extract<Task, { kind: 'verify' | 'change' }>,
+  progress: Progress,
+  origin: string,
+) {
+  const path = task.kind === 'verify' ? 'verify' : 'change';
+  const url = `${origin}/business/${path}/${encodeURIComponent(task.token)}`;
+  const qrLabel = `QR code for ${task.name}'s ${task.kind === 'verify' ? 'verification' : 'address change'} link`;
+  if (task.kind === 'verify') {
+    return progress === 'done'
+      ? {
+          heading: `${task.name} is verified`,
+          body: `${task.name} signed from their wallet. Payouts to that exact address can now be allowed.`,
+          url,
+          qrLabel,
+          waiting: null,
+        }
+      : {
+          heading: `Send this link to ${task.name}`,
+          body: `${task.name} opens it on their phone, connects a wallet and signs a free message. No transaction, no fees. The link works once and expires in 7 days.`,
+          url,
+          qrLabel,
+          waiting: `Waiting for ${task.name} to sign…`,
+        };
+  }
+  if (progress === 'done') {
+    return {
+      heading: `${task.name} moved to a new address`,
+      body: `Both the old and the new wallet signed. Payouts now go only to the new verified address.`,
+      url,
+      qrLabel,
+      waiting: null,
+    };
+  }
+  return {
+    heading: `Send this change link to ${task.name}`,
+    body: `${task.name} approves the new address from the wallet that is verified now, then verifies the new wallet. Until both sign, payouts only go to the current verified address. The link works once and expires in 24 hours.`,
+    url,
+    qrLabel,
+    waiting:
+      progress === 'approved-by-old-key'
+        ? `Approved by the current wallet. Waiting for the new wallet to sign…`
+        : `Waiting for ${task.name} to approve from their verified wallet…`,
+  };
 }

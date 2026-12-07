@@ -94,9 +94,9 @@ export function verificationTypedData(
 }
 
 export function changeTypedData(
-  org: Org,
-  payee: Payee,
-  invite: Invite,
+  org: Pick<Org, 'id' | 'name'>,
+  payee: Pick<Payee, 'id' | 'name'>,
+  invite: Pick<Invite, 'nonce' | 'issuedAt' | 'expiresAt'>,
   currentWallet: Address,
   newWallet: Address,
 ) {

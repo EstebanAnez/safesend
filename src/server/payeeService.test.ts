@@ -2,14 +2,18 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import { DEMO_ORG, DEMO_PAYEES } from '@/fixtures/payeeDemo';
-import { verificationTypedData } from '@/payee/eip712';
+import { changeTypedData, verificationTypedData } from '@/payee/eip712';
 import { lookalikeOf } from '@/test/builders';
 import { checkAdmin } from './admin';
 import {
+  createChangeInvite,
   createPayee,
+  getChangeInviteView,
   getInviteView,
   getOrgState,
+  manualReverify,
   resetDemo,
+  submitChangeApproval,
   submitVerification,
 } from './payeeService';
 import { RateLimiter } from './rateLimit';
@@ -180,5 +184,138 @@ describe('presenter passcode and rate limit', () => {
     ]);
     expect(limiter.take('b', 2)).toBe(true);
     expect(limiter.take('a', 1001)).toBe(true);
+  });
+});
+
+describe('change of address (both keys)', () => {
+  /** A payee verified with a known key, so the test can sign as their current wallet. */
+  async function verifiedPayee(store: MemoryPayeeStore) {
+    const created = await createPayee(store, { orgId: DEMO_ORG.id, name: 'Rosa', now: NOW });
+    if (!created.ok) throw new Error(created.message);
+    const oldKey = generatePrivateKey();
+    const { wallet, signature } = await signFor(store, created.value.invite.token, oldKey);
+    const r = await submitVerification(store, null, {
+      token: created.value.invite.token,
+      wallet,
+      signature,
+      now: NOW,
+    });
+    if (!r.ok) throw new Error(r.message);
+    return { payeeId: created.value.payee.id, old: privateKeyToAccount(oldKey) };
+  }
+
+  async function approve(
+    store: MemoryPayeeStore,
+    token: string,
+    signer: ReturnType<typeof privateKeyToAccount>,
+    newAddress: `0x${string}`,
+  ) {
+    const view = (await getChangeInviteView(store, token, NOW))!;
+    const signature = await signer.signTypedData(
+      changeTypedData(view.org, view.payee, view.invite, signer.address, newAddress),
+    );
+    return submitChangeApproval(store, null, {
+      token,
+      currentWallet: signer.address,
+      newAddress,
+      signature,
+      now: NOW + 10,
+    });
+  }
+
+  it('old key approves; the address only moves once the new key verifies too', async () => {
+    const store = await setup();
+    const { payeeId, old } = await verifiedPayee(store);
+    const change = await createChangeInvite(store, { orgId: DEMO_ORG.id, payeeId, now: NOW });
+    if (!change.ok) throw new Error(change.message);
+
+    const next = privateKeyToAccount(generatePrivateKey());
+    const approved = await approve(store, change.value.token, old, next.address);
+    if (!approved.ok) throw new Error(approved.message);
+    expect(approved.value.payee).toMatchObject({
+      status: 'change-pending',
+      verifiedAddress: old.address,
+      pendingAddress: next.address,
+    });
+
+    // A different wallet can't finish the change.
+    const stranger = await signFor(store, approved.value.completionToken);
+    expect(
+      await submitVerification(store, null, {
+        token: approved.value.completionToken,
+        ...stranger,
+        now: NOW + 20,
+      }),
+    ).toMatchObject({ ok: false, status: 400 });
+
+    // The new wallet finishes it.
+    const view = (await getInviteView(store, approved.value.completionToken, NOW))!;
+    const sig = await next.signTypedData(
+      verificationTypedData(view.org, view.payee, view.invite, next.address),
+    );
+    const done = await submitVerification(store, null, {
+      token: approved.value.completionToken,
+      wallet: next.address,
+      signature: sig,
+      now: NOW + 30,
+    });
+    expect(done).toMatchObject({
+      ok: true,
+      value: { status: 'verified', verifiedAddress: next.address, pendingAddress: null },
+    });
+
+    const kinds = (await store.listAudit(DEMO_ORG.id)).map((e) => e.kind);
+    expect(kinds.slice(-4)).toEqual([
+      'invite-created',
+      'change-approved-by-old-key',
+      'verification-rejected',
+      'change-completed',
+    ]);
+  });
+
+  it('an approval signed by any other wallet is refused, and the link survives', async () => {
+    const store = await setup();
+    const { payeeId } = await verifiedPayee(store);
+    const change = await createChangeInvite(store, { orgId: DEMO_ORG.id, payeeId, now: NOW });
+    if (!change.ok) throw new Error(change.message);
+    const attacker = privateKeyToAccount(generatePrivateKey());
+    const r = await approve(store, change.value.token, attacker, attacker.address);
+    expect(r).toMatchObject({ ok: false, status: 400 });
+    if (!r.ok) expect(r.message).toMatch(/must be approved from the wallet that is verified now/);
+    expect((await getChangeInviteView(store, change.value.token, NOW))?.state).toBe('open');
+  });
+
+  it('a change link is only for verified payees', async () => {
+    const store = await setup();
+    expect(
+      await createChangeInvite(store, { orgId: DEMO_ORG.id, payeeId: 'logistica-oruro', now: NOW }),
+    ).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it('manual re-verification needs who and how, and is logged as weaker', async () => {
+    const store = await setup();
+    const to = privateKeyToAccount(generatePrivateKey()).address;
+    expect(
+      await manualReverify(store, {
+        orgId: DEMO_ORG.id,
+        payeeId: 'cafe-yungas',
+        newAddress: to,
+        note: 'called',
+        by: 'Carla',
+        now: NOW,
+      }),
+    ).toMatchObject({ ok: false, status: 400 });
+    const ok = await manualReverify(store, {
+      orgId: DEMO_ORG.id,
+      payeeId: 'cafe-yungas',
+      newAddress: to,
+      note: 'Called +591 2 000 0000 on Dec 9; owner read the address back',
+      by: 'Carla',
+      now: NOW,
+    });
+    expect(ok).toMatchObject({ ok: true, value: { verifiedAddress: to, method: 'manual' } });
+    const last = (await store.listAudit(DEMO_ORG.id)).at(-1);
+    expect(last).toMatchObject({ kind: 'manual-reverification', data: { by: 'Carla' } });
+    expect(last?.summary).toMatch(/weaker than a signature/);
   });
 });

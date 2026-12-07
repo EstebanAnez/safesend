@@ -525,3 +525,24 @@ From the review of the live demo (2026-11-24).
 - **Storage:** in-memory until Upstash is connected, so on Vercel production a verification made on
   one serverless instance may not be visible on another yet. Cross-device verification on the live
   site waits for the Upstash pause.
+
+## D28. Change of address on screen (S11)
+
+- **Two links, two signatures.** The payer creates a one-time **change link** (24 hours). On the
+  payee's phone, the wallet that is verified now connects, names the new address and signs an
+  `AddressChange`. That consumes the link and issues a **completion link** whose verification
+  must come from exactly the new address. Until it is signed, the dashboard shows "Address
+  change pending → new address (waiting for the new wallet)", and payouts to the new address are
+  a HOLD (D25).
+- **What the dashboard watches:** it polls while the change is in flight and stops once the verified
+  address has actually moved and was signed for. It announces both steps in the live region.
+- **The phone page warns against approving for someone else** ("Only approve a wallet you
+  control"). A social engineer could ask a payee to approve the attacker's wallet; the old-key rule
+  can't stop a payee who is talked into it, so the copy names that case.
+- **Lost wallet:** the manual form says it is weaker than a signature, asks for a channel the payer
+  already trusts (a number on file, never one from the same email), and needs who and how. The
+  payee then shows "Verified manually (weaker)".
+- **Seeded demo payees** have no real key behind them, so they get no "Change address" button (no
+  one could approve it). They keep "Lost wallet".
+- **Shared wallet hook:** `useBaseAccount` (connect and sign) serves both the verify and change
+  pages, which share `WalletProviders` and load in the browser only (D27).

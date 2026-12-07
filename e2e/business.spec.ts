@@ -1,45 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
-import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { E2E_ADMIN_KEY } from '../playwright.config';
-import { verificationTypedData } from '../src/payee/eip712';
-import type { InviteView } from '../src/payee/views';
 import { expect, test } from './fixtures';
-import type { Page } from './fixtures';
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(results.violations).toEqual([]);
-}
-
-/** Tests share one in-memory server, so each uses its own payee name. */
-const uniqueName = (base: string) => `${base} ${Math.random().toString(36).slice(2, 7)}`;
-
-async function addPayee(page: Page, name: string) {
-  await page.getByLabel('Presenter passcode').fill(E2E_ADMIN_KEY);
-  await page.getByLabel('Payee name').fill(name);
-  await page.getByRole('button', { name: 'Add payee and create link' }).click();
-  await expect(page.getByRole('heading', { name: `Send this link to ${name}` })).toBeVisible();
-  const link = await page.getByText(/\/business\/verify\//).innerText();
-  return link.trim();
-}
-
-/** Play the vendor: sign the invite with an ephemeral key, exactly as the phone does, via the API. */
-async function signAsVendor(page: Page, link: string) {
-  const token = decodeURIComponent(link.split('/business/verify/')[1] ?? '');
-  const res = await page.request.get(`/api/payee/invite/${encodeURIComponent(token)}`);
-  expect(res.ok()).toBe(true);
-  const view = (await res.json()) as InviteView;
-  const account = privateKeyToAccount(generatePrivateKey());
-  const signature = await account.signTypedData(
-    verificationTypedData(view.org, view.payee, view.invite, account.address),
-  );
-  const verify = await page.request.post('/api/payee/verify', {
-    data: { token, wallet: account.address, signature },
-  });
-  return { status: verify.status(), address: account.address, token };
-}
+import { addPayee, axe, signAsVendor, tokenFrom, uniqueName } from './payeeHelpers';
 
 test('dashboard: add a payee, they sign, the row turns Verified live, then polling stops', async ({
   page,
@@ -59,7 +19,7 @@ test('dashboard: add a payee, they sign, the row turns Verified live, then polli
   ).toBeVisible();
   await axe(page);
 
-  const { status } = await signAsVendor(page, link);
+  const { status } = await signAsVendor(page, tokenFrom(link, 'verify'));
   expect(status).toBe(200);
   await expect(page.getByRole('heading', { name: `${name} is verified` })).toBeVisible({
     timeout: 10_000,
@@ -79,10 +39,10 @@ test('dashboard: add a payee, they sign, the row turns Verified live, then polli
 test('a link works once: replaying the signature is refused', async ({ page }) => {
   await page.goto('/business');
   const link = await addPayee(page, uniqueName('Carmen'));
-  const first = await signAsVendor(page, link);
+  const first = await signAsVendor(page, tokenFrom(link, 'verify'));
   expect(first.status).toBe(200);
   // A second submission of a fresh signature on the same, now used, link.
-  const second = await signAsVendor(page, link);
+  const second = await signAsVendor(page, tokenFrom(link, 'verify'));
   expect(second.status).toBe(409);
 });
 
@@ -118,7 +78,7 @@ test('vendor page: explains the free signature, shows the steps, passes axe; a u
   await expect(vendor.getByRole('button', { name: 'Sign and verify' })).toBeDisabled();
   await axe(vendor);
 
-  await signAsVendor(page, link);
+  await signAsVendor(page, tokenFrom(link, 'verify'));
   await vendor.reload();
   await expect(
     vendor.getByRole('alert').filter({ hasText: 'This link was already used.' }),
