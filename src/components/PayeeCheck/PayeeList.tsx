@@ -15,9 +15,17 @@ interface Props {
   /** Ids to draw attention to (just verified on stage). */
   highlight: ReadonlySet<string>;
   onNewLink: (payee: PayeeView) => void;
+  onChange: (payee: PayeeView) => void;
+  onLostKey: (payee: PayeeView) => void;
 }
 
-export const PayeeList = memo(function PayeeList({ payees, highlight, onNewLink }: Props) {
+export const PayeeList = memo(function PayeeList({
+  payees,
+  highlight,
+  onNewLink,
+  onChange,
+  onLostKey,
+}: Props) {
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
       {payees.map((p, i) => {
@@ -42,6 +50,11 @@ export const PayeeList = memo(function PayeeList({ payees, highlight, onNewLink 
                       {displayAddress(p.verifiedAddress)}
                     </Text>
                   )}
+                  {p.pendingAddress && (
+                    <Text as="span" font="label2" mono color="fgMuted">
+                      → {displayAddress(p.pendingAddress)} (waiting for the new wallet)
+                    </Text>
+                  )}
                   {p.verifiedAt !== null && (
                     <Text as="span" font="label2" color="fgMuted">
                       {formatTime(p.verifiedAt)}
@@ -49,7 +62,7 @@ export const PayeeList = memo(function PayeeList({ payees, highlight, onNewLink 
                   )}
                 </HStack>
               </VStack>
-              {p.status === 'unverified' && (
+              {p.status === 'unverified' ? (
                 <Button
                   compact
                   variant="secondary"
@@ -58,6 +71,28 @@ export const PayeeList = memo(function PayeeList({ payees, highlight, onNewLink 
                 >
                   New link
                 </Button>
+              ) : (
+                <HStack gap={1}>
+                  {/* Seeded demo payees have no real key, so nobody could approve a change. */}
+                  {p.method !== 'seeded' && (
+                    <Button
+                      compact
+                      variant="secondary"
+                      onClick={() => onChange(p)}
+                      accessibilityLabel={`Change address for ${p.name}`}
+                    >
+                      Change address
+                    </Button>
+                  )}
+                  <Button
+                    compact
+                    variant="tertiary"
+                    onClick={() => onLostKey(p)}
+                    accessibilityLabel={`${p.name} lost their wallet`}
+                  >
+                    Lost wallet
+                  </Button>
+                </HStack>
               )}
             </HStack>
           </Box>

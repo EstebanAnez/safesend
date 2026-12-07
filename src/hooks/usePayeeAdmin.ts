@@ -53,6 +53,19 @@ export function usePayeeAdmin() {
     [call],
   );
   const reset = useCallback(() => call<{ ok: true }>('/api/payee/reset'), [call]);
+  const changeLink = useCallback(
+    (payeeId: string) =>
+      call<{ token: string }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/change-link`),
+    [call],
+  );
+  const manualReverify = useCallback(
+    (payeeId: string, body: { newAddress: string; note: string; by: string }) =>
+      call<{ payee: { id: string } }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/manual`,
+        body,
+      ),
+    [call],
+  );
 
-  return { passcode, setPasscode, createPayee, newLink, reset };
+  return { passcode, setPasscode, createPayee, newLink, reset, changeLink, manualReverify };
 }

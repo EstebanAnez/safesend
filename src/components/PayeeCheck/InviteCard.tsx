@@ -8,14 +8,16 @@ import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
 import { QrCode } from './QrCode';
 
 interface Props {
-  payeeName: string;
+  heading: string;
+  body: string;
   url: string;
-  /** True once the payee has signed. */
-  verified: boolean;
+  qrLabel: string;
+  /** Shown as a live status line while waiting; null when done. */
+  waiting: string | null;
 }
 
-/** The link and QR code to hand to a payee, with their live status. */
-export function InviteCard({ payeeName, url, verified }: Props) {
+/** A one-time link and its QR code for a payee, with their live status. */
+export function InviteCard({ heading, body, url, qrLabel, waiting }: Props) {
   const [copied, setCopied] = useState(false);
   return (
     <VStack
@@ -27,15 +29,13 @@ export function InviteCard({ payeeName, url, verified }: Props) {
       aria-labelledby="invite-heading"
     >
       <Text as="h3" font="title3" id="invite-heading" {...FOCUS_ON_SHOW}>
-        {verified ? `${payeeName} is verified` : `Send this link to ${payeeName}`}
+        {heading}
       </Text>
       <HStack gap={2} flexWrap="wrap" alignItems="center">
-        <QrCode value={url} label={`QR code for ${payeeName}'s verification link`} />
+        <QrCode value={url} label={qrLabel} />
         <VStack gap={1} minWidth={0} flexBasis={240} flexGrow={1}>
           <Text as="p" font="body">
-            {verified
-              ? `${payeeName} signed from their wallet. Payouts to that exact address can now be allowed.`
-              : `${payeeName} opens it on their phone, connects a wallet and signs a free message. No transaction, no fees. The link works once and expires in 7 days.`}
+            {body}
           </Text>
           <Text as="p" font="label2" mono color="fgMuted" overflow="break">
             {url}
@@ -50,9 +50,9 @@ export function InviteCard({ payeeName, url, verified }: Props) {
             >
               {copied ? 'Copied' : 'Copy link'}
             </Button>
-            {!verified && (
+            {waiting && (
               <Text as="p" font="label2" color="fgMuted" role="status">
-                Waiting for {payeeName} to sign…
+                {waiting}
               </Text>
             )}
           </HStack>
