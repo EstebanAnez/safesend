@@ -430,3 +430,62 @@ From the review of the live demo (2026-11-24).
 - **Home page:** one line of scale with its source, the demo as a 240 KB muted MP4 (the GIF is
   5 MB), author and code links. The clip has native controls so it can be paused (WCAG 2.2.2), and
   it does not autoplay under `prefers-reduced-motion`.
+
+## D25. Pivot: SafeSend Payee Check, Confirmation of Payee for stablecoin payouts
+
+- **Why:** consumer lookalike detection is becoming a standard wallet feature, so it no longer
+  differentiates on its own (the sourced market comparison goes in `docs/MARKET.md`, slice S14). The gap
+  is businesses paying vendors, contractors and payroll in stablecoins: finance teams paste
+  addresses from spreadsheets, invoices and emails, and an email can claim "we changed our
+  wallet". Banks address this for wires with Confirmation of Payee; stablecoin payouts have no
+  equivalent.
+- **The product:** a payer invites each payee to sign a free EIP-712 message from their wallet.
+  Every payout row is then checked: **ALLOW** (verified payee, exact verified address), **HOLD**
+  (unknown or unverified payee, an address that isn't the verified one, or an amount far above
+  that payee's history), **BLOCK** (the existing engine: a lookalike of any verified payee, or a
+  structural error; no override). Execution, an audit log and a rail-neutral API follow in later
+  slices.
+- **What stays:** the consumer `/demo` and the risk engine. Verified payees are the engine's trust
+  anchors (contacts), so lookalike detection, D23 and the comparison carry over unchanged. A payee
+  name is display only, as in D14 and D24.
+- **Architecture (lint-enforced):**
+  - `src/payee/`: pure Payee Check policy (EIP-712 messages, verification and key continuity, the
+    payout decision). Same purity rule as `src/risk/`.
+  - `src/server/`: the `PayeeStore` (in-memory for tests, dev and previews; Upstash Redis in
+    production only), signature verification and the Base Sepolia client. Only API routes and
+    scripts may import it.
+  - Every audit entry records `ENGINE_VERSION`.
+- **Signature verification:** a regular wallet is recovered offline. Otherwise viem's
+  `verifyTypedData` checks ERC-1271 (deployed smart wallet) or ERC-6492 (an undeployed Coinbase
+  Smart Wallet created minutes earlier, the main path on stage). An RPC failure is reported as
+  "unavailable", never as an invalid signature. `BASE_SEPOLIA_RPC_URL` is server-only;
+  `npm run check:6492` verifies a real counterfactual signature against it and refuses the public
+  endpoint.
+- **Amount HOLD reuses D11** (now `src/risk/amount.ts`, shared with the engine). **Open question:**
+  D11's global fallback means the first large invoice to a supplier with no history of its own is
+  held when the org's other payouts are small (dev case B-20). Keep it, or use per-payee history
+  only for businesses?
+- **Business dev set:** 20 synthetic cases in `eval/dev/business-cases.ts`, reported by
+  `npm run eval` as raw counts. Dev only, never a holdout; the CI regression guard stays on holdout
+  v1.
+
+## D26. Verification and key continuity rules
+
+- **Invites are one-time bearer links.** A per-invite bytes32 nonce, an expiry (7 days to verify,
+  24 hours for a change) and an atomic "consume" in the store make every signature usable once.
+  The server rebuilds the signed message from the stored invite; the client only sends the wallet
+  and the signature, so it can't choose any field.
+- **The payer's expected address** (optional) must match on the first verification.
+- **A verification is refused** for the zero address, the token contract, the payer's own wallet,
+  an address already verified for another payee, or **a lookalike of another verified payee's
+  address**. Otherwise a leaked invite could plant a lookalike that later looks like an exact
+  match.
+- **Change of address needs both keys.** The currently verified address signs an `AddressChange`
+  naming the new address; payouts still go only to the old one. Then the new address completes a
+  verification. Until both have signed, a payout to the new address is a HOLD.
+- **Lost key:** a manual re-verification needs who approved it and a note on how (at least 15
+  characters, e.g. "called +1 555 0100 on Dec 9"). It is recorded as `manual`, always shown as
+  weaker than a signature, and logged.
+- **Releasing a HOLD:** only an amount HOLD, with a logged note of who approved it and why. An
+  unverified payee or an address change is resolved only by verification. A BLOCK is never
+  released.

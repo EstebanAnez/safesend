@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "eval": "tsx scripts/eval.ts",
     "eval:check": "tsx scripts/eval.ts --check",
-    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run eval:check"
+    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run eval:check",
+    "check:6492": "node --env-file-if-exists=.env.local --import tsx scripts/check-erc6492.ts"
   },
   "dependencies": {
     "@coinbase/cds-icons": "^5",

@@ -1,0 +1,196 @@
+import { zeroAddress } from 'viem';
+import type { Address, Hex } from 'viem';
+import { describe, expect, it } from 'vitest';
+import { CANONICAL_USDC } from '@/config/chain';
+import { DEFAULT_RISK_CONFIG } from '@/risk/config';
+import { a, lookalikeOf, USER } from '@/test/builders';
+import { checkPayout } from './payout';
+import type { PayoutContext } from './payout';
+import type { Org, Payee } from './types';
+
+const NOW = 1_800_000_000;
+const org: Org = { id: 'org', name: 'Andes Imports LLC', payerAddress: USER };
+const TEXTILES = a('abcde00000000000000000000000000000098765');
+const CAFE = a('1234500000000000000000000000000000054321');
+const STRANGER = a('9f8e7d6c5b4a39281706f5e4d3c2b1a0918273ff');
+const usdc = (n: number) => BigInt(n) * 1_000_000n;
+
+const payee = (
+  id: string,
+  name: string,
+  address: Address | null,
+  method: 'signature' | 'manual' | 'seeded' = 'signature',
+): Payee => ({
+  id,
+  orgId: org.id,
+  name,
+  verified: address ? { address, verifiedAt: NOW, method, signature: '0x01' as Hex } : null,
+  pendingChange: null,
+  createdAt: NOW,
+});
+
+const textiles = payee('textiles', 'Textiles Sucre SRL', TEXTILES);
+const cafe = payee('cafe', 'Café Yungas', CAFE);
+const pendingVendor = payee('oruro', 'Logística Oruro', null);
+
+const ctx = (over: Partial<PayoutContext> = {}): PayoutContext => ({
+  org,
+  payees: [textiles, cafe, pendingVendor],
+  history: [],
+  config: DEFAULT_RISK_CONFIG,
+  ...over,
+});
+
+describe('checkPayout: ALLOW', () => {
+  it('a verified payee at the exact verified address', () => {
+    const r = checkPayout(
+      { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(500) },
+      ctx(),
+    );
+    expect(r.decision).toBe('ALLOW');
+    expect(r.reasons[0]?.code).toBe('VERIFIED_MATCH');
+    expect(r.verifiedAddress).toBe(TEXTILES);
+  });
+
+  it('matches the name ignoring case and surrounding spaces, and the address in any case', () => {
+    const r = checkPayout(
+      { name: '  textiles sucre srl ', address: TEXTILES.toLowerCase(), amount: usdc(5) },
+      ctx(),
+    );
+    expect(r.decision).toBe('ALLOW');
+  });
+
+  it('says when the verification was manual (weaker) or seeded demo data', () => {
+    const manual = payee('textiles', 'Textiles Sucre SRL', TEXTILES, 'manual');
+    const r = checkPayout(
+      { payeeId: 'textiles', address: TEXTILES, amount: usdc(5) },
+      ctx({ payees: [manual] }),
+    );
+    expect(r.reasons[0]?.explanation).toMatch(/weaker than a signature/);
+  });
+});
+
+describe('checkPayout: HOLD', () => {
+  it('an address that is not the one the payee verified (the email-change attack)', () => {
+    const r = checkPayout(
+      { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(500) },
+      ctx(),
+    );
+    expect(r.decision).toBe('HOLD');
+    const [reason] = r.reasons;
+    expect(`${reason?.title}. ${reason?.explanation}`).toBe(
+      "This isn't the address Textiles Sucre SRL verified. An email can't change this. Ask Textiles Sucre SRL to approve the change from their verified wallet.",
+    );
+  });
+
+  it("another verified payee's exact address under this payee's name", () => {
+    const r = checkPayout({ name: 'Textiles Sucre SRL', address: CAFE, amount: usdc(5) }, ctx());
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_NOT_VERIFIED');
+  });
+
+  it('a change approved by the old key but not yet verified by the new one', () => {
+    const pending: Payee = {
+      ...textiles,
+      pendingChange: {
+        newAddress: STRANGER,
+        requestedAt: NOW,
+        approvalSignature: '0x01',
+        completionToken: 't',
+      },
+    };
+    const r = checkPayout(
+      { payeeId: 'textiles', address: STRANGER, amount: usdc(5) },
+      ctx({ payees: [pending, cafe] }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.explanation).toMatch(/new wallet hasn't signed yet/);
+  });
+
+  it('an unverified payee, and an unknown one', () => {
+    expect(
+      checkPayout({ name: 'Logística Oruro', address: STRANGER, amount: usdc(5) }, ctx()).reasons[0]
+        ?.code,
+    ).toBe('PAYEE_UNVERIFIED');
+    expect(
+      checkPayout({ name: 'Nobody SA', address: STRANGER, amount: usdc(5) }, ctx()).reasons[0]
+        ?.code,
+    ).toBe('PAYEE_UNKNOWN');
+  });
+
+  it('an amount far above this payee’s history (D11), releasable with a note', () => {
+    const history = [100, 110, 90].map((n) => ({ payeeId: 'textiles', amount: usdc(n) }));
+    const held = checkPayout(
+      { payeeId: 'textiles', address: TEXTILES, amount: usdc(600) },
+      ctx({ history }),
+    );
+    expect(held.decision).toBe('HOLD');
+    expect(held.reasons[0]?.code).toBe('AMOUNT_UNUSUAL');
+
+    // 5 × the median (100) is the edge: 500 is fine.
+    expect(
+      checkPayout({ payeeId: 'textiles', address: TEXTILES, amount: usdc(500) }, ctx({ history }))
+        .decision,
+    ).toBe('ALLOW');
+
+    const released = checkPayout(
+      { payeeId: 'textiles', address: TEXTILES, amount: usdc(600) },
+      ctx({ history, amountRelease: { by: 'Carla', why: 'Annual prepayment, invoice INV-2291' } }),
+    );
+    expect(released.decision).toBe('ALLOW');
+    expect(released.reasons.map((r) => r.code)).toEqual(['VERIFIED_MATCH', 'AMOUNT_RELEASED']);
+  });
+
+  it('a release never applies to anything but the amount', () => {
+    const r = checkPayout(
+      { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(5) },
+      ctx({ amountRelease: { by: 'Carla', why: 'trust me' } }),
+    );
+    expect(r.decision).toBe('HOLD');
+  });
+});
+
+describe('checkPayout: BLOCK (no override)', () => {
+  it("a lookalike of the payee's own verified address, with recovery to the real one", () => {
+    const look = lookalikeOf(TEXTILES, 4, 4);
+    const r = checkPayout({ name: 'Textiles Sucre SRL', address: look, amount: usdc(500) }, ctx());
+    expect(r.decision).toBe('BLOCK');
+    expect(r.reasons[0]?.evidence?.kind).toBe('lookalike');
+    expect(r.recoverTo).toEqual({
+      payeeId: 'textiles',
+      name: 'Textiles Sucre SRL',
+      address: TEXTILES,
+    });
+  });
+
+  it('a lookalike of ANY verified payee beats HOLD, even under an unknown or unverified name', () => {
+    const look = lookalikeOf(CAFE, 3, 4);
+    for (const name of ['Nobody SA', 'Logística Oruro']) {
+      const r = checkPayout({ name, address: look, amount: usdc(5) }, ctx());
+      expect(r.decision).toBe('BLOCK');
+      expect(r.recoverTo?.name).toBe('Café Yungas');
+    }
+  });
+
+  it('structural problems: zero, token contract, the payer, bad checksum, wrong chain, zero amount', () => {
+    const rows = [
+      { address: zeroAddress, amount: usdc(5) },
+      { address: CANONICAL_USDC.address, amount: usdc(5) },
+      { address: USER, amount: usdc(5) },
+      { address: flipFirstLetterCase(TEXTILES), amount: usdc(5) },
+      { address: TEXTILES, amount: usdc(5), chainId: 8453 },
+      { address: TEXTILES, amount: 0n },
+    ];
+    for (const row of rows) {
+      expect(checkPayout({ name: 'Textiles Sucre SRL', ...row }, ctx()).decision).toBe('BLOCK');
+    }
+  });
+});
+
+/** Flipping the case of any letter in an EIP-55 address makes its checksum invalid. */
+function flipFirstLetterCase(address: Address): string {
+  const i = [...address].findIndex((c, idx) => idx > 1 && /[a-fA-F]/.test(c));
+  const c = address[i] ?? '';
+  const flipped = c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase();
+  return address.slice(0, i) + flipped + address.slice(i + 1);
+}

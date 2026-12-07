@@ -36,6 +36,10 @@ Commands:
 
 - **`src/risk/` is pure.** No React, Next, wagmi or fetch. It contains the policy, comparison,
   anchors, the signer rule, contact and group rules, and re-verification.
+- **`src/payee/` is pure too** (Payee Check policy: EIP-712 messages, verification and key
+  continuity, the payout decision, D25 and D26).
+- **`src/server/`** (store, signature verification, chain client, secrets) is imported only by
+  `src/app/api/**` and scripts. Never by components, hooks or pages.
 - **Components never touch the network or `src/providers/`.** Hooks in `src/hooks/` wrap providers.
 - **No `any`.** Discriminated unions for async state.
 - **Accessibility is required.** Labels on every input, color is never the only signal, and the
@@ -99,11 +103,17 @@ Commands:
   sets the attribution fields to empty.
 - Use the configured git identity. Never change git config, rewrite history or force push.
 - **One branch and one PR per slice.** Write high-quality PR descriptions (what, why, screenshots,
-  tests). Squash-merge once CI is green.
+  tests).
+  - **Branch protection is on** (1 approval). For PRs Claude opened: once every check is green
+    (GitHub CI and Vercel), merge with `gh pr merge <n> --squash --delete-branch --admin`. Never
+    use `--admin` while any check is failing or pending.
+  - **PRs Claude didn't open:** never merge, approve or push to them. Tell Esteban instead.
+  - Never move or delete the `v1.0-solo` tag.
   - If GitHub doesn't start CI for a new PR, close and reopen the PR.
   - When the evidence for a freeze must survive a squash, tag the freeze commit.
-- **Pause and ask before:** any onchain transaction, any deployment, anything that costs money,
-  changing the GitHub remote, or contacting anyone.
+- **Pause and ask before:** any onchain transaction, any deployment or Vercel setting change,
+  connecting Upstash, anything that costs money, changing the GitHub remote, repo settings or
+  branch protection, or contacting anyone. Give funding addresses at each pause.
 
 ## Security
 
@@ -114,18 +124,19 @@ Commands:
 
 ## Slice status (as of 2026-11-23)
 
-| Slice                 | Status                                                                                                                                                                                                           |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S0 setup              | Done                                                                                                                                                                                                             |
-| S1 thin demo          | Done                                                                                                                                                                                                             |
-| S2 risk engine        | Done                                                                                                                                                                                                             |
-| S3 evaluation         | Done (v1, v2, rule switch)                                                                                                                                                                                       |
-| S4 scenarios + polish | Done (7 scenarios incl. pasanaku, contacts, groups, comparison hero)                                                                                                                                             |
-| S5 a11y + quality     | Done (keyboard-only e2e, focus + live region, reduced motion, dense history, loading/empty/error states). Lighthouse perf not reliably ≥ 90 on the laptop (D20): re-measure with PageSpeed Insights after deploy |
-| **Ship the demo**     | **Next.** Deploy `/demo` to Vercel (**pause for approval first**), solid README + full PRD.md, demo GIF                                                                                                          |
-| S6 live mode          | wagmi + Coinbase Smart Wallet; Explorer (Blockscout v2, no key needed) and RPC providers with honest coverage labels; use `resolveTransferSigner`; real send. **Pause before the first onchain write**           |
-| S7 remaining docs     | README "how AI was used" note, DECISIONS and EVAL updates                                                                                                                                                        |
-| S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                    |
+| Slice                 | Status                                                                                                                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0 setup              | Done                                                                                                                                                                                                                                                                                                      |
+| S1 thin demo          | Done                                                                                                                                                                                                                                                                                                      |
+| S2 risk engine        | Done                                                                                                                                                                                                                                                                                                      |
+| S3 evaluation         | Done (v1, v2, rule switch)                                                                                                                                                                                                                                                                                |
+| S4 scenarios + polish | Done (7 scenarios incl. pasanaku, contacts, groups, comparison hero)                                                                                                                                                                                                                                      |
+| S5 a11y + quality     | Done (keyboard-only e2e, focus + live region, reduced motion, dense history, loading/empty/error states). Lighthouse perf not reliably ≥ 90 on the laptop (D20): re-measure with PageSpeed Insights after deploy                                                                                          |
+| **Ship the demo**     | **Next.** Deploy `/demo` to Vercel (**pause for approval first**), solid README + full PRD.md, demo GIF                                                                                                                                                                                                   |
+| S6 live mode          | wagmi + Coinbase Smart Wallet; Explorer (Blockscout v2, no key needed) and RPC providers with honest coverage labels; use `resolveTransferSigner`; real send. **Pause before the first onchain write**                                                                                                    |
+| S7 remaining docs     | README "how AI was used" note, DECISIONS and EVAL updates                                                                                                                                                                                                                                                 |
+| S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                                                                                                             |
+| **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (**in progress**), S10 payees and verification, S11 change of address, S12 payout check and API, S14 docs, S13 execution, then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
 
 ## Open decisions and known gaps
 

@@ -22,9 +22,9 @@ const config = [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
-  // Architecture rule: risk logic is pure. No React, no Next, no wallet/network libraries.
+  // Architecture rule: risk and Payee Check policy are pure. No React, no Next, no wallet/network libraries.
   {
-    files: ['src/risk/**/*.ts'],
+    files: ['src/risk/**/*.ts', 'src/payee/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -36,8 +36,8 @@ const config = [
             },
             { group: ['wagmi', 'wagmi/*', '@tanstack/*'], message: 'src/risk must not do I/O.' },
             {
-              group: ['@/hooks/*', '@/components/*', '@/providers/*'],
-              message: 'src/risk must not depend on UI or providers.',
+              group: ['@/hooks/*', '@/components/*', '@/providers/*', '@/server/*'],
+              message: 'src/risk and src/payee must not depend on UI, providers or the server.',
             },
           ],
         },
@@ -58,6 +58,11 @@ const config = [
               message: 'Components use hooks from src/hooks, not providers directly.',
             },
             {
+              group: ['@/server/*'],
+              message:
+                'Server code (store, signatures, secrets) is only for src/app/api and scripts.',
+            },
+            {
               group: ['wagmi/actions', 'viem/actions'],
               message: 'Network actions belong in src/hooks or src/providers.',
             },
@@ -65,6 +70,33 @@ const config = [
         },
       ],
       'no-restricted-globals': ['error', 'fetch'],
+    },
+  },
+  // API route handlers are server code: they may use src/server.
+  {
+    files: ['src/app/api/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/providers/*'],
+              message: 'Route handlers use src/server, not client providers.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Hooks run in the browser: never the server layer.
+  {
+    files: ['src/hooks/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@/server/*'], message: 'Hooks run in the browser.' }] },
+      ],
     },
   },
 ];
