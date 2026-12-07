@@ -4,6 +4,7 @@ import { BASE_SEPOLIA_CHAIN_ID, CANONICAL_USDC } from '@/config/chain';
 import type { HistoryEntry, ProtectedAddress, TrustAnchor } from '@/domain/types';
 import { parseAddress, sameAddress } from './address';
 import type { AddressParseError } from './address';
+import { amountBaseline, exceedsBaseline } from './amount';
 import { anchorLabel, buildProtectedSet, isConfirmedUserSend } from './anchors';
 import { compareAddresses, isLookalike } from './compare';
 import { ACKNOWLEDGE_STATEMENT, CHALLENGE_LENGTH, middleRange } from './confirmation';
@@ -230,27 +231,19 @@ function amountAnomaly(
   user: Address,
   config: RiskConfig,
 ): Reason | null {
-  const sorted = (xs: bigint[]) => xs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const confirmed = history.filter((e) => isConfirmedUserSend(e, user));
-  const toRecipient = sorted(
-    confirmed.filter((e) => sameAddress(e.counterparty, recipient)).map((e) => e.amount),
+  const toRecipient = confirmed
+    .filter((e) => sameAddress(e.counterparty, recipient))
+    .map((e) => e.amount);
+  const baseline = amountBaseline(
+    toRecipient,
+    confirmed.map((e) => e.amount),
+    config,
   );
-  const all = sorted(confirmed.map((e) => e.amount));
-
-  let reference: bigint;
-  let referenceLabel: string;
-  if (toRecipient.length >= config.amountRecipientMinSends) {
-    reference = medianOf(toRecipient);
-    referenceLabel = 'your usual send to this person';
-  } else if (all.length >= config.amountBaselineMinSends) {
-    reference = medianOf(all);
-    referenceLabel = 'your median send';
-  } else {
-    return null;
-  }
-  // Integer math: amount > reference * multiplier, with the multiplier scaled by 100.
-  const scaled = BigInt(Math.round(config.amountAnomalyMultiplier * 100));
-  if (amount * 100n <= reference * scaled) return null;
+  if (!baseline || !exceedsBaseline(amount, baseline.reference, config)) return null;
+  const reference = baseline.reference;
+  const referenceLabel =
+    baseline.scope === 'recipient' ? 'your usual send to this person' : 'your median send';
   return {
     code: 'AMOUNT_ANOMALY',
     severity: 'warn',
@@ -258,14 +251,6 @@ function amountAnomaly(
     explanation: `This is more than ${config.amountAnomalyMultiplier} times ${referenceLabel}. Scams often push for a large, urgent payment. Take a moment to confirm.`,
     evidence: { kind: 'amount', amount, reference, referenceLabel },
   };
-}
-
-function medianOf(sorted: readonly bigint[]): bigint {
-  const mid = Math.floor(sorted.length / 2);
-  const hi = sorted[mid] ?? 0n;
-  if (sorted.length % 2 === 1) return hi;
-  const lo = sorted[mid - 1] ?? 0n;
-  return (lo + hi) / 2n;
 }
 
 function positiveReason(anchor: TrustAnchor): Reason {

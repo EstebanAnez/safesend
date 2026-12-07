@@ -21,6 +21,7 @@ import {
   wilson,
 } from './eval-lib';
 import type { BaselineEntry, CaseFile, SettingResult } from './eval-lib';
+import { businessReport, runBusinessDev } from './eval-business';
 
 const root = join(import.meta.dirname, '..', 'eval');
 const argv = process.argv.slice(2);
@@ -178,6 +179,9 @@ if (dev)
     'Dev set',
     RULE_SETTINGS.map((s) => evaluateCases(dev.cases, DEFAULT_RISK_CONFIG, s)),
   );
+
+// Payee Check (business) cases: dev only, shipped rule, raw counts.
+for (const line of businessReport(runBusinessDev())) out(line);
 
 mkdirSync(join(root, 'results'), { recursive: true });
 writeFileSync(join(root, 'results', 'latest.json'), `${JSON.stringify(v1Results, null, 2)}\n`);

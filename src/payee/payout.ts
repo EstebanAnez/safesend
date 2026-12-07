@@ -1,0 +1,243 @@
+import type { Address } from 'viem';
+import { BASE_SEPOLIA_CHAIN_ID, CANONICAL_USDC } from '@/config/chain';
+import type { Contact } from '@/domain/types';
+import { formatUsdc } from '@/lib/amount';
+import { parseAddress, sameAddress } from '@/risk/address';
+import { amountBaseline, exceedsBaseline } from '@/risk/amount';
+import { evaluateRisk } from '@/risk/evaluate';
+import { buildNameBook } from '@/risk/names';
+import type { Reason, RiskConfig } from '@/risk/types';
+import type { Org, Payee, VerificationMethod } from './types';
+
+/**
+ * Payout check (docs/DECISIONS.md D25): every payout row gets ALLOW, HOLD or
+ * BLOCK, with plain-language reasons.
+ *
+ * - BLOCK comes from the engine: an invalid or zero address, the token
+ *   contract, the payer itself, the wrong chain or token, or a lookalike of
+ *   ANY verified payee (D23: no override). Verified payees are the anchors.
+ * - HOLD: the payee is unknown or unverified, the address isn't the one the
+ *   payee verified, or the amount is far above this payee's history (D11).
+ *   Only the amount HOLD can be released, with a logged note.
+ * - ALLOW: a verified payee, the exact verified address, nothing else.
+ */
+
+export type PayoutDecision = 'ALLOW' | 'HOLD' | 'BLOCK';
+
+export type PayoutCode =
+  | 'INVALID_AMOUNT'
+  | 'PAYEE_UNKNOWN'
+  | 'PAYEE_UNVERIFIED'
+  | 'ADDRESS_NOT_VERIFIED'
+  | 'AMOUNT_UNUSUAL'
+  | 'AMOUNT_RELEASED'
+  | 'VERIFIED_MATCH';
+
+export interface PayoutReason {
+  code: PayoutCode | Reason['code'];
+  severity: 'block' | 'hold' | 'info';
+  title: string;
+  explanation: string;
+  /** Lookalike BLOCKs carry the engine's character comparison for the UI. */
+  evidence?: Reason['evidence'];
+}
+
+export interface PayoutRow {
+  /** Either the payee id or the name as written in the batch (matched exactly, ignoring case). */
+  payeeId?: string;
+  name?: string;
+  address: string;
+  /** USDC base units (6 decimals). */
+  amount: bigint;
+  memo?: string;
+  chainId?: number;
+  tokenContract?: Address;
+}
+
+export interface PayoutContext {
+  org: Org;
+  payees: readonly Payee[];
+  /** Past payouts actually executed by this org, for the amount rule. */
+  history: readonly { payeeId: string; amount: bigint }[];
+  config: RiskConfig;
+  /** An approver released this row's amount HOLD (never any other HOLD, never a BLOCK). */
+  amountRelease?: { by: string; why: string };
+}
+
+export interface PayoutResult {
+  decision: PayoutDecision;
+  /** The deciding reasons first. */
+  reasons: PayoutReason[];
+  payee: { id: string; name: string } | null;
+  verifiedAddress: Address | null;
+  verifiedAt: number | null;
+  verificationMethod: VerificationMethod | null;
+  /** The address a BLOCK's recovery action should pay instead, if any. */
+  recoverTo: { payeeId: string; name: string; address: Address } | null;
+}
+
+export function payeeAsContact(p: Payee): Contact | null {
+  if (!p.verified) return null;
+  return {
+    id: `payee:${p.id}`,
+    name: p.name,
+    address: p.verified.address,
+    addedAt: p.verified.verifiedAt * 1000,
+    addedVia: 'typed',
+    verifiedOutOfBand: p.verified.method === 'signature',
+  };
+}
+
+export function findPayee(payees: readonly Payee[], row: PayoutRow): Payee | null {
+  if (row.payeeId) return payees.find((p) => p.id === row.payeeId) ?? null;
+  const name = row.name?.trim().toLowerCase();
+  if (!name) return null;
+  return payees.find((p) => p.name.trim().toLowerCase() === name) ?? null;
+}
+
+export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
+  const payee = findPayee(ctx.payees, row);
+  const base: Omit<PayoutResult, 'decision' | 'reasons'> = {
+    payee: payee ? { id: payee.id, name: payee.name } : null,
+    verifiedAddress: payee?.verified?.address ?? null,
+    verifiedAt: payee?.verified?.verifiedAt ?? null,
+    verificationMethod: payee?.verified?.method ?? null,
+    recoverTo: null,
+  };
+
+  if (row.amount <= 0n) {
+    return {
+      ...base,
+      decision: 'BLOCK',
+      reasons: [
+        {
+          code: 'INVALID_AMOUNT',
+          severity: 'block',
+          title: 'Not a valid amount',
+          explanation: 'The amount must be more than 0 USDC.',
+        },
+      ],
+    };
+  }
+
+  // 1. The engine, with every verified payee as a trust anchor.
+  const contacts = ctx.payees.map(payeeAsContact).filter((c): c is Contact => c !== null);
+  const engine = evaluateRisk({
+    intent: {
+      recipientInput: row.address,
+      amount: row.amount,
+      chainId: row.chainId ?? BASE_SEPOLIA_CHAIN_ID,
+      tokenContract: row.tokenContract ?? CANONICAL_USDC.address,
+    },
+    userAddress: ctx.org.payerAddress,
+    anchors: contacts.map((contact) => ({ kind: 'contact', address: contact.address, contact })),
+    // Payee Check judges addresses against verified payees, not a wallet history.
+    history: [],
+    historyAvailable: true,
+    names: buildNameBook(contacts),
+    config: ctx.config,
+  });
+  const blocks = engine.reasons.filter((r) => r.severity === 'block');
+  if (blocks.length > 0) {
+    const lookalike = blocks.find((r) => r.evidence.kind === 'lookalike');
+    const imitated =
+      lookalike?.evidence.kind === 'lookalike'
+        ? ctx.payees.find(
+            (p) =>
+              p.verified &&
+              lookalike.evidence.kind === 'lookalike' &&
+              sameAddress(p.verified.address, lookalike.evidence.anchor.address),
+          )
+        : undefined;
+    return {
+      ...base,
+      decision: 'BLOCK',
+      reasons: blocks.map((r) => ({ ...r, severity: 'block' as const })),
+      recoverTo: imitated?.verified
+        ? { payeeId: imitated.id, name: imitated.name, address: imitated.verified.address }
+        : null,
+    };
+  }
+  // The engine has already blocked anything that doesn't parse.
+  const parsed = parseAddress(row.address);
+  const address = parsed.ok ? parsed.address : null;
+
+  // 2. Who is this payee, and have they verified this exact address?
+  if (!payee) {
+    return hold(base, {
+      code: 'PAYEE_UNKNOWN',
+      title: 'No verified payee by this name',
+      explanation: `SafeSend has no payee called "${(row.name ?? row.payeeId ?? '').trim()}". Add them and ask them to verify their wallet before paying.`,
+    });
+  }
+  if (!payee.verified) {
+    return hold(base, {
+      code: 'PAYEE_UNVERIFIED',
+      title: `${payee.name} hasn't verified a wallet yet`,
+      explanation: `Send ${payee.name} their verification link. Pay them once they have signed from their wallet.`,
+    });
+  }
+  if (!address || !sameAddress(address, payee.verified.address)) {
+    const pending =
+      address && payee.pendingChange && sameAddress(address, payee.pendingChange.newAddress);
+    return hold(base, {
+      code: 'ADDRESS_NOT_VERIFIED',
+      title: `This isn't the address ${payee.name} verified`,
+      explanation: pending
+        ? `${payee.name} approved moving to this address from their verified wallet, but the new wallet hasn't signed yet. Payments go to it once it does.`
+        : `An email can't change this. Ask ${payee.name} to approve the change from their verified wallet.`,
+    });
+  }
+
+  // 3. Unusual amount for this payee (D11).
+  const toPayee = ctx.history.filter((h) => h.payeeId === payee.id).map((h) => h.amount);
+  const baseline = amountBaseline(
+    toPayee,
+    ctx.history.map((h) => h.amount),
+    ctx.config,
+  );
+  const reasons: PayoutReason[] = [];
+  if (baseline && exceedsBaseline(row.amount, baseline.reference, ctx.config)) {
+    const usual = `${formatUsdc(baseline.reference)} USDC ${baseline.scope === 'recipient' ? `(${payee.name}'s usual payment)` : '(your median payout)'}`;
+    if (!ctx.amountRelease) {
+      return hold(base, {
+        code: 'AMOUNT_UNUSUAL',
+        title: `Much larger than usual for ${payee.name}`,
+        explanation: `This is more than ${ctx.config.amountAnomalyMultiplier} times ${usual}. An approver can release it with a note saying who approved it and why.`,
+      });
+    }
+    reasons.push({
+      code: 'AMOUNT_RELEASED',
+      severity: 'info',
+      title: `Unusual amount, released by ${ctx.amountRelease.by}`,
+      explanation: `More than ${ctx.config.amountAnomalyMultiplier} times ${usual}. Released: ${ctx.amountRelease.why}`,
+    });
+  }
+
+  const how =
+    payee.verified.method === 'signature'
+      ? 'signed from that wallet'
+      : payee.verified.method === 'manual'
+        ? 'confirmed manually by the payer (weaker than a signature)'
+        : 'seeded demo data, no signature';
+  return {
+    ...base,
+    decision: 'ALLOW',
+    reasons: [
+      {
+        code: 'VERIFIED_MATCH',
+        severity: 'info',
+        title: `Matches the address ${payee.name} verified`,
+        explanation: `Exact match with the verified address (${how}).`,
+      },
+      ...reasons,
+    ],
+  };
+}
+
+function hold(
+  base: Omit<PayoutResult, 'decision' | 'reasons'>,
+  reason: Omit<PayoutReason, 'severity'>,
+): PayoutResult {
+  return { ...base, decision: 'HOLD', reasons: [{ ...reason, severity: 'hold' }] };
+}
