@@ -1,4 +1,6 @@
 import type { Address } from 'viem';
+import type { CharacterComparison } from '@/risk/types';
+import type { PayoutDecision, PayoutReason } from './payout';
 import type { Invite, Org, Payee, VerificationMethod } from './types';
 
 /** Shapes the Payee Check API returns (pure, shared by server and browser). */
@@ -58,4 +60,25 @@ export interface ChangeInviteView {
 export interface ChangeApproved {
   payee: PayeeView;
   completionToken: string;
+}
+
+/** A payout check result as the API returns it (D29). */
+export interface ReasonJson {
+  code: string;
+  severity: PayoutReason['severity'];
+  title: string;
+  explanation: string;
+  /** Lookalike BLOCKs: the character comparison and who is imitated. */
+  comparison?: CharacterComparison;
+  imitatedName?: string;
+}
+
+export interface CheckResultJson {
+  decision: PayoutDecision;
+  reasons: ReasonJson[];
+  payee: { id: string; name: string } | null;
+  verifiedAddress: Address | null;
+  verifiedAt: number | null;
+  verificationMethod: VerificationMethod | null;
+  recoverTo: { payeeId: string; name: string; address: Address } | null;
 }

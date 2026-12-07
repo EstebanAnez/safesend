@@ -154,7 +154,11 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
     return {
       ...base,
       decision: 'BLOCK',
-      reasons: blocks.map((r) => ({ ...r, severity: 'block' as const })),
+      reasons: blocks.map((r) => ({
+        ...r,
+        severity: 'block' as const,
+        explanation: forBusiness(r.explanation),
+      })),
       recoverTo: imitated?.verified
         ? { payeeId: imitated.id, name: imitated.name, address: imitated.verified.address }
         : null,
@@ -248,4 +252,15 @@ function hold(
   reason: Omit<PayoutReason, 'severity'>,
 ): PayoutResult {
   return { ...base, decision: 'HOLD', reasons: [{ ...reason, severity: 'hold' }] };
+}
+
+/**
+ * The engine's consumer advice ("add it as a contact") is the wrong path for a
+ * business: there, a genuine new address goes through the two-key change (D26).
+ */
+function forBusiness(explanation: string): string {
+  return explanation.replace(
+    /confirm it with them by phone and add it as a contact\.$/,
+    'ask them to approve the change from their verified wallet.',
+  );
 }

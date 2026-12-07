@@ -546,3 +546,27 @@ From the review of the live demo (2026-11-24).
   one could approve it). They keep "Lost wallet".
 - **Shared wallet hook:** `useBaseAccount` (connect and sign) serves both the verify and change
   pages, which share `WalletProviders` and load in the browser only (D27).
+
+## D29. Payout check, rail-neutral API and audit log (S12)
+
+- **Batch:** a CSV (`name, address, amount, memo`; loose header names, RFC 4180 quoting, Excel's
+  BOM, up to 500 rows) or rows typed by hand. Unreadable rows are listed by line and never become
+  payouts. A sample batch shows every outcome: three ALLOW, an amount HOLD, a lookalike BLOCK, an
+  emailed "new wallet" HOLD, an unverified payee and an unknown vendor.
+- **Each row shows its decision first, then the reasons on demand.** A lookalike BLOCK reuses the
+  character comparison and the recovery action "Pay [name] at their verified address instead"
+  (which re-checks the row). An amount HOLD has a release form; nothing else can be released.
+- **Releases can't be smuggled in.** The batch route needs the presenter passcode, and a row that
+  carries a release must say who and why (at least 10 characters) and is written to the audit log
+  before it is checked. `POST /api/v1/check` is read-only and ignores any release.
+- **`POST /api/v1/check`** (`{ orgId, payeeId or name, address, amount }`, amount in USDC as a
+  string) returns `{ decision, reasons[], payee, verifiedAddress, verifiedAt,
+verificationMethod }`. It's rate-limited per IP and documented with a curl example at
+  `/business/api`; an e2e test sends that exact request and checks the documented answer.
+- **Audit log:** every check (dashboard or API) is logged with its reasons and `ENGINE_VERSION`.
+  Amounts in the log are plain decimals ("1200.5"); the human summary uses "1,200.50". Export is
+  CSV with every field quoted, and cells starting with `= + - @` are prefixed with `'` so a payee
+  name or memo can't run as a spreadsheet formula (CSV injection).
+- **Demo data:** Café Yungas has three past payouts (about 250 USDC) so the per-payee amount rule
+  has a baseline; the demo reset restores them. Attack addresses in the sample batch are synthetic.
+- **Not yet:** paying the allowed rows (S13). The page says so; nothing is sent from it.

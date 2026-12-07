@@ -1,12 +1,12 @@
-import { DemoShell } from '@/components/DemoShell/DemoShell';
 import { PayeeDashboard } from '@/components/PayeeCheck/PayeeDashboard';
+import { PayerShell } from '@/components/PayeeCheck/PayerShell';
 
 export const metadata = { title: 'Payee Check · SafeSend' };
 
 export default function BusinessPage() {
   return (
-    <DemoShell>
+    <PayerShell>
       <PayeeDashboard />
-    </DemoShell>
+    </PayerShell>
   );
 }

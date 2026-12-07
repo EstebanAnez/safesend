@@ -12,7 +12,7 @@ import {
   continuityErrorText,
 } from '@/payee/continuity';
 import { changeTypedData, verificationTypedData } from '@/payee/eip712';
-import type { Invite, Org, Payee } from '@/payee/types';
+import type { Invite, Payee } from '@/payee/types';
 import { payeeView } from '@/payee/views';
 import type {
   ChangeApproved,
@@ -26,7 +26,7 @@ import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { audit } from './audit';
 import { verifyPayeeSignature } from './signature';
 import type { TypedDataVerifier } from './signature';
-import type { PayeeStore } from './store/types';
+import type { DemoSeed, PayeeStore } from './store/types';
 
 /**
  * Payee Check orchestration (D25, D26). Route handlers stay thin: they parse
@@ -253,11 +253,7 @@ export async function submitVerification(
   return { ok: true, value: payeeView(updated) };
 }
 
-export async function resetDemo(
-  store: PayeeStore,
-  seed: { org: Org; payees: readonly Payee[] },
-  now: number,
-) {
+export async function resetDemo(store: PayeeStore, seed: DemoSeed, now: number) {
   await store.reset(seed);
   await audit(store, {
     orgId: seed.org.id,
