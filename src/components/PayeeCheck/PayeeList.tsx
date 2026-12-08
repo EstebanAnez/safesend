@@ -17,6 +17,10 @@ interface Props {
   onNewLink: (payee: PayeeView) => void;
   onChange: (payee: PayeeView) => void;
   onLostKey: (payee: PayeeView) => void;
+  /** Open the demo outbox of "Was this you?" messages (D35). */
+  onShowAlerts: (payee: PayeeView) => void;
+  /** Clear a "not me" freeze after calling the payee (D35). */
+  onUnfreeze: (payee: PayeeView) => void;
 }
 
 export const PayeeList = memo(function PayeeList({
@@ -25,6 +29,8 @@ export const PayeeList = memo(function PayeeList({
   onNewLink,
   onChange,
   onLostKey,
+  onShowAlerts,
+  onUnfreeze,
 }: Props) {
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
@@ -61,6 +67,34 @@ export const PayeeList = memo(function PayeeList({
                     </Text>
                   )}
                 </HStack>
+                {(p.frozen || p.alertsWaiting > 0) && (
+                  <HStack gap={1} alignItems="center" flexWrap="wrap">
+                    {p.frozen && (
+                      <>
+                        <Tag colorScheme="red">Payouts frozen: payee said “not me”</Tag>
+                        <Button
+                          compact
+                          variant="secondary"
+                          onClick={() => onUnfreeze(p)}
+                          accessibilityLabel={`Unfreeze ${p.name}`}
+                        >
+                          Unfreeze
+                        </Button>
+                      </>
+                    )}
+                    {p.alertsWaiting > 0 && (
+                      <Tag colorScheme="gray">“Was this you?” sent, no answer yet</Tag>
+                    )}
+                    <Button
+                      compact
+                      variant="tertiary"
+                      onClick={() => onShowAlerts(p)}
+                      accessibilityLabel={`Messages to ${p.name}`}
+                    >
+                      Messages
+                    </Button>
+                  </HStack>
+                )}
               </VStack>
               {p.status === 'unverified' ? (
                 <Button

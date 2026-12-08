@@ -14,22 +14,28 @@ import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import type { PayeeView } from '@/payee/views';
 import { focusWhenShown } from '@/components/a11y/focus';
 import { AddPayeeForm } from './AddPayeeForm';
+import { AlertOutbox } from './AlertOutbox';
 import { InviteCard } from './InviteCard';
 import { ManualReverifyForm } from './ManualReverifyForm';
 import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
+import { UnfreezeForm } from './UnfreezeForm';
 
 /** What the right-hand panel is doing for one payee. */
 type Task =
   | { kind: 'verify'; payeeId: string; name: string; token: string }
   /** `from` is the verified address when the change started: done once it has moved. */
   | { kind: 'change'; payeeId: string; name: string; token: string; from: Address | null }
-  | { kind: 'manual'; payeeId: string; name: string };
+  | { kind: 'manual'; payeeId: string; name: string }
+  /** "Was this you?" messages (D35). */
+  | { kind: 'alerts'; payeeId: string; name: string }
+  | { kind: 'unfreeze'; payeeId: string; name: string };
 
 type Progress = 'waiting' | 'approved-by-old-key' | 'done';
 
 function progressOf(task: Task, payee: PayeeView | undefined): Progress {
-  if (!payee || task.kind === 'manual') return 'waiting';
+  if (!payee || task.kind === 'manual' || task.kind === 'alerts' || task.kind === 'unfreeze')
+    return 'waiting';
   if (task.kind === 'verify') return payee.status === 'verified' ? 'done' : 'waiting';
   if (payee.status === 'change-pending') return 'approved-by-old-key';
   const moved = payee.status === 'verified' && payee.verifiedAddress !== task.from;
@@ -81,7 +87,8 @@ export function PayeeDashboard() {
   const startTask = useCallback((next: Task) => {
     lastProgress.current = 'waiting';
     setTask(next);
-    setWatching(next.kind !== 'manual');
+    // Polling picks up a payee's answer too, so keep it on while their messages are open.
+    setWatching(next.kind === 'verify' || next.kind === 'change' || next.kind === 'alerts');
     setError(null);
     requestAnimationFrame(() => focusWhenShown(panelRef.current));
   }, []);
@@ -130,6 +137,34 @@ export function PayeeDashboard() {
   const lostKey = useCallback(
     (p: PayeeView) => startTask({ kind: 'manual', payeeId: p.id, name: p.name }),
     [startTask],
+  );
+
+  const showAlerts = useCallback(
+    (p: PayeeView) => startTask({ kind: 'alerts', payeeId: p.id, name: p.name }),
+    [startTask],
+  );
+  const startUnfreeze = useCallback(
+    (p: PayeeView) => startTask({ kind: 'unfreeze', payeeId: p.id, name: p.name }),
+    [startTask],
+  );
+  const loadAlerts = useCallback(
+    () =>
+      task?.kind === 'alerts'
+        ? admin.listAlerts(task.payeeId)
+        : Promise.resolve({ ok: false as const, message: 'No payee selected.' }),
+    [admin, task],
+  );
+  const submitUnfreeze = useCallback(
+    async (body: { by: string; note: string }) => {
+      if (task?.kind !== 'unfreeze') return null;
+      const r = await admin.unfreeze(task.payeeId, body);
+      if (!r.ok) return r.message;
+      await refresh();
+      setAnnouncement(`${task.name}'s payouts are unfrozen.`);
+      setTask(null);
+      return null;
+    },
+    [admin, refresh, task],
   );
 
   const submitManual = useCallback(
@@ -217,6 +252,8 @@ export function PayeeDashboard() {
               onNewLink={newLink}
               onChange={changeLink}
               onLostKey={lostKey}
+              onShowAlerts={showAlerts}
+              onUnfreeze={startUnfreeze}
             />
           )}
         </VStack>
@@ -224,7 +261,21 @@ export function PayeeDashboard() {
         <VStack gap={3}>
           {task && (
             <Box ref={panelRef}>
-              {task.kind === 'manual' ? (
+              {task.kind === 'alerts' ? (
+                <AlertOutbox
+                  key={task.payeeId}
+                  payeeName={task.name}
+                  origin={origin}
+                  load={loadAlerts}
+                  onClose={() => setTask(null)}
+                />
+              ) : task.kind === 'unfreeze' ? (
+                <UnfreezeForm
+                  payeeName={task.name}
+                  onSubmit={submitUnfreeze}
+                  onCancel={() => setTask(null)}
+                />
+              ) : task.kind === 'manual' ? (
                 <ManualReverifyForm
                   payeeName={task.name}
                   onSubmit={submitManual}

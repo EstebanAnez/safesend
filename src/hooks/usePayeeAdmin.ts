@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { ChangeAlert } from '@/payee/types';
 import type { CheckResultJson, ExecutionJson } from '@/payee/views';
 
 /**
@@ -32,12 +33,16 @@ export function usePayeeAdmin() {
   }, []);
 
   const call = useCallback(
-    async <T>(path: string, body?: unknown): Promise<AdminResult<T>> => {
+    async <T>(
+      path: string,
+      body?: unknown,
+      method: 'GET' | 'POST' = 'POST',
+    ): Promise<AdminResult<T>> => {
       try {
         const res = await fetch(path, {
-          method: 'POST',
+          method,
           headers: { 'content-type': 'application/json', 'x-demo-admin-key': passcode },
-          body: JSON.stringify(body ?? {}),
+          ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : { cache: 'no-store' }),
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
         return res.ok
@@ -91,6 +96,25 @@ export function usePayeeAdmin() {
     [call],
   );
 
+  /** Demo outbox (D35): the "Was this you?" messages that would have been sent. */
+  const listAlerts = useCallback(
+    (payeeId: string) =>
+      call<{ alerts: ChangeAlert[] }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/alerts`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  const unfreeze = useCallback(
+    (payeeId: string, body: { by: string; note: string }) =>
+      call<{ payee: { id: string } }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/unfreeze`,
+        body,
+      ),
+    [call],
+  );
+
   return {
     passcode,
     setPasscode,
@@ -101,5 +125,7 @@ export function usePayeeAdmin() {
     manualReverify,
     checkBatch,
     recordExecution,
+    listAlerts,
+    unfreeze,
   };
 }
