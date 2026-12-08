@@ -33,12 +33,15 @@ type Task =
   | { kind: 'change'; payeeId: string; name: string; token: string; from: Address | null }
   | { kind: 'manual'; payeeId: string; name: string }
   /** Publish a verification onchain from the payer wallet (D34). */
-  | { kind: 'publish'; payeeId: string; name: string; address: Address };
+  | { kind: 'publish'; payeeId: string; name: string; address: Address }
+  /** Revoke the stamp of an address the payee no longer uses. */
+  | { kind: 'revoke'; payeeId: string; name: string; address: Address; uid: string };
 
 type Progress = 'waiting' | 'approved-by-old-key' | 'done';
 
 function progressOf(task: Task, payee: PayeeView | undefined): Progress {
-  if (!payee || task.kind === 'manual' || task.kind === 'publish') return 'waiting';
+  if (!payee || task.kind === 'manual' || task.kind === 'publish' || task.kind === 'revoke')
+    return 'waiting';
   if (task.kind === 'verify') return payee.status === 'verified' ? 'done' : 'waiting';
   if (payee.status === 'change-pending') return 'approved-by-old-key';
   const moved = payee.status === 'verified' && payee.verifiedAddress !== task.from;
@@ -149,6 +152,18 @@ export function PayeeDashboard() {
     [startTask],
   );
 
+  const revoke = useCallback(
+    (p: PayeeView, stale: PayeeView['staleAttestations'][number]) =>
+      startTask({
+        kind: 'revoke',
+        payeeId: p.id,
+        name: p.name,
+        address: stale.address,
+        uid: stale.uid,
+      }),
+    [startTask],
+  );
+
   const submitManual = useCallback(
     async (body: { newAddress: string; note: string; by: string }) => {
       if (task?.kind !== 'manual') return null;
@@ -235,6 +250,7 @@ export function PayeeDashboard() {
               onChange={changeLink}
               onLostKey={lostKey}
               onPublish={publish}
+              onRevoke={revoke}
             />
           )}
         </VStack>
@@ -242,9 +258,27 @@ export function PayeeDashboard() {
         <VStack gap={3}>
           {task && (
             <Box ref={panelRef}>
-              {task.kind === 'publish' ? (
+              {task.kind === 'revoke' ? (
                 state.status === 'success' && (
                   <PublishWallet
+                    mode="revoke"
+                    payeeName={task.name}
+                    verifiedAddress={task.address}
+                    payer={state.data.org.payerAddress}
+                    plan={() => admin.revocationPlan(task.payeeId, task.uid)}
+                    record={(txHash) => admin.recordRevocation(task.payeeId, task.uid, txHash)}
+                    onDone={() => {
+                      setTask(null);
+                      setAnnouncement(`${task.name}'s old onchain stamp is revoked.`);
+                      void refresh();
+                    }}
+                    onCancel={() => setTask(null)}
+                  />
+                )
+              ) : task.kind === 'publish' ? (
+                state.status === 'success' && (
+                  <PublishWallet
+                    mode="publish"
                     payeeName={task.name}
                     verifiedAddress={task.address}
                     payer={state.data.org.payerAddress}

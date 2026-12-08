@@ -19,6 +19,8 @@ interface Props {
   onLostKey: (payee: PayeeView) => void;
   /** Publish a signature verification onchain (D34). */
   onPublish: (payee: PayeeView) => void;
+  /** Revoke the stamp of an address the payee no longer uses (D34). */
+  onRevoke: (payee: PayeeView, stale: PayeeView['staleAttestations'][number]) => void;
 }
 
 export const PayeeList = memo(function PayeeList({
@@ -28,6 +30,7 @@ export const PayeeList = memo(function PayeeList({
   onChange,
   onLostKey,
   onPublish,
+  onRevoke,
 }: Props) {
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
@@ -69,6 +72,22 @@ export const PayeeList = memo(function PayeeList({
                     </Text>
                   )}
                 </HStack>
+                {p.staleAttestations.map((stale) => (
+                  <HStack key={stale.uid} gap={1} alignItems="center" flexWrap="wrap">
+                    <Tag colorScheme="yellow">Old stamp still onchain</Tag>
+                    <Text as="span" font="label2" mono color="fgMuted">
+                      {displayAddress(stale.address)}
+                    </Text>
+                    <Button
+                      compact
+                      variant="secondary"
+                      onClick={() => onRevoke(p, stale)}
+                      accessibilityLabel={`Revoke ${p.name}'s old onchain stamp for ${displayAddress(stale.address)}`}
+                    >
+                      Revoke
+                    </Button>
+                  </HStack>
+                ))}
               </VStack>
               {p.status === 'unverified' ? (
                 <Button
@@ -86,7 +105,7 @@ export const PayeeList = memo(function PayeeList({
                       compact
                       variant="secondary"
                       onClick={() => onPublish(p)}
-                      accessibilityLabel={`Publish ${p.name}'s verification onchain`}
+                      accessibilityLabel={`Publish onchain for ${p.name}`}
                     >
                       Publish onchain
                     </Button>

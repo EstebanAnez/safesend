@@ -12,7 +12,10 @@ import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 
 export interface PublishPanelProps {
+  /** publish: stamp the verified wallet. revoke: withdraw the stamp of an address no longer used. */
+  mode: 'publish' | 'revoke';
   payeeName: string;
+  /** publish: the verified wallet. revoke: the old address whose stamp is withdrawn. */
   verifiedAddress: Address;
   payer: Address;
   plan: () => Promise<AdminResult<AttestationPlanJson>>;
@@ -22,9 +25,9 @@ export interface PublishPanelProps {
 }
 
 const STATUS_TEXT: Partial<Record<PublishPhase['kind'], string>> = {
-  preparing: 'Preparing the attestation…',
+  preparing: 'Preparing the transaction…',
   waiting: 'Sent. Waiting for Base Sepolia to include it…',
-  recording: 'Mined. SafeSend is reading the transaction to confirm the stamp…',
+  recording: 'Mined. SafeSend is reading the transaction to confirm it…',
 };
 
 /**
@@ -33,7 +36,8 @@ const STATUS_TEXT: Partial<Record<PublishPhase['kind'], string>> = {
  * is paid to anyone.
  */
 export function PublishPanel(props: PublishPanelProps) {
-  const { payeeName, verifiedAddress, payer, plan, record, onDone, onCancel } = props;
+  const { mode, payeeName, verifiedAddress, payer, plan, record, onDone, onCancel } = props;
+  const revoke = mode === 'revoke';
   const wallet = useBaseAccount();
   const { phase, publish } = usePublishAttestation({ plan, record });
   const busy = ['preparing', 'confirm-in-wallet', 'waiting', 'recording'].includes(phase.kind);
@@ -49,13 +53,25 @@ export function PublishPanel(props: PublishPanelProps) {
       padding={2}
     >
       <Text as="h3" font="headline" id="publish-heading">
-        Publish {payeeName}’s verification onchain
+        {revoke
+          ? `Revoke ${payeeName}’s old onchain stamp`
+          : `Publish ${payeeName}’s verification onchain`}
       </Text>
       <Text as="p" font="body" color="fgMuted">
-        This writes a public record (an EAS attestation on Base Sepolia) saying the payer wallet{' '}
-        {displayAddress(payer)} verified {displayAddress(verifiedAddress)}. Anyone can check it
-        without trusting SafeSend. No names go onchain. It costs a little testnet ETH and pays
-        nobody.
+        {revoke ? (
+          <>
+            {payeeName} no longer uses {displayAddress(verifiedAddress)}, but its onchain stamp
+            still says it’s verified. Revoking it marks the stamp as withdrawn for anyone who
+            checks. It costs a little testnet ETH and pays nobody.
+          </>
+        ) : (
+          <>
+            This writes a public record (an EAS attestation on Base Sepolia) saying the payer wallet{' '}
+            {displayAddress(payer)} verified {displayAddress(verifiedAddress)}. Anyone can check it
+            without trusting SafeSend. No names go onchain. It costs a little testnet ETH and pays
+            nobody.
+          </>
+        )}
       </Text>
 
       {wallet.address ? (
@@ -95,7 +111,7 @@ export function PublishPanel(props: PublishPanelProps) {
             disabled={!wallet.address || wrongWallet || busy}
             loading={busy}
           >
-            Publish onchain
+            {revoke ? 'Revoke onchain' : 'Publish onchain'}
           </Button>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
@@ -120,7 +136,9 @@ export function PublishPanel(props: PublishPanelProps) {
         {phase.kind === 'done' && (
           <HStack gap={1} alignItems="center" flexWrap="wrap">
             <Text as="p" font="label1">
-              Published. {payeeName}’s verification is now onchain.
+              {revoke
+                ? `Revoked. The old stamp is withdrawn onchain.`
+                : `Published. ${payeeName}’s verification is now onchain.`}
             </Text>
             <Button compact variant="secondary" onClick={onDone}>
               Close
