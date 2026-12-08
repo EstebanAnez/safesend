@@ -30,7 +30,7 @@ export const PayeeList = memo(function PayeeList({
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
       {payees.map((p, i) => {
-        const label = statusLabel(p, now);
+        const label = statusLabel(p);
         const cooling = p.coolingOffUntil !== null && now < p.coolingOffUntil;
         return (
           <Box
@@ -47,6 +47,8 @@ export const PayeeList = memo(function PayeeList({
                 </Text>
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
                   <Tag colorScheme={label.tone}>{label.text}</Tag>
+                  {/* An extra tag, never a replacement: how the address was verified still shows (D32). */}
+                  {cooling && <Tag colorScheme="yellow">Cooling off</Tag>}
                   {p.verifiedAddress && (
                     <Text as="span" font="label2" mono color="fgMuted">
                       {displayAddress(p.verifiedAddress)}
