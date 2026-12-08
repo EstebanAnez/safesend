@@ -12,10 +12,12 @@ import { useChangeInvite } from '@/hooks/useChangeInvite';
 import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
+import { WalletPicker } from './WalletPicker';
 
 /** The payee approves a new address from the wallet that is verified now (D26). */
 export function ChangeFlow({ token }: { token: string }) {
-  const { view, step, address, connectWallet, approve, disconnect } = useChangeInvite(token);
+  const { view, step, address, connectWallet, approve, disconnect, walletOptions } =
+    useChangeInvite(token);
   const [newAddress, setNewAddress] = useState('');
 
   if (view.status === 'loading' || view.status === 'idle') {
@@ -102,13 +104,11 @@ export function ChangeFlow({ token }: { token: string }) {
                 </Button>
               </HStack>
             ) : (
-              <Button
-                block
-                onClick={() => void connectWallet()}
-                loading={step.kind === 'connecting'}
-              >
-                Connect a Coinbase smart wallet (Base Account)
-              </Button>
+              <WalletPicker
+                options={walletOptions}
+                onConnect={(uid) => void connectWallet(uid)}
+                connecting={step.kind === 'connecting'}
+              />
             )}
             {notCurrent && (
               <Text as="p" font="label2" color="fgNegative" role="alert">

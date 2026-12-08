@@ -8,8 +8,8 @@ An email can say "we changed our wallet", but it can't produce a signature from 
 previously verified address. SafeSend requires that signature for any address change.
 
 > **Testnet prototype.** Base Sepolia only, one fictional demo organization, synthetic data. Nothing
-> on the live site moves real money. Paying the allowed rows (testnet USDC, one approval) is built
-> and tested against mocks; it has not yet made its first onchain payment.
+> on the live site moves real money. Paying the allowed rows (testnet USDC) is built and tested
+> against mocks; it has not yet made its first onchain payment.
 
 **Live:** [safesend-one.vercel.app/business](https://safesend-one.vercel.app/business) (Payee
 Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it builds on).
@@ -38,9 +38,12 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
 ## What Payee Check does
 
 1. **Verify each payee once.** A link or QR code; the payee connects a wallet on their phone and signs
-   a free EIP-712 message, with no transaction. Smart wallets work too, including a Coinbase smart
-   wallet created minutes earlier and never deployed (ERC-6492). A name never makes an address
-   trusted on its own.
+   a free EIP-712 message, with no transaction. Browser wallets such as MetaMask work (on a phone,
+   inside MetaMask's built-in browser). Smart-wallet signatures verify too, including undeployed ones
+   (ERC-6492, checked against Base Sepolia). Coinbase Wallet is offered, but Coinbase currently
+   refuses recently created accounts on Base Sepolia
+   ([base/account-sdk#363](https://github.com/base/account-sdk/issues/363), D33). A name never makes
+   an address trusted on its own.
 2. **Change an address only with both keys.** The verified wallet approves the new address, then the
    new wallet verifies. A lost wallet has a manual path that needs who confirmed it and how, and it's
    shown as weaker.
@@ -56,6 +59,10 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **Pay the allowed rows** in testnet USDC from the payer's wallet, after every row is checked
+   again. How many approvals depends on the wallet, and the page says which before you sign: one
+   approval for the whole batch when the wallet can batch (EIP-5792; MetaMask first asks to upgrade
+   the account to a smart account), otherwise **one approval per row** (D31, D33).
 
 ## How it compares
 
@@ -202,7 +209,7 @@ Server-only environment variables (none are `NEXT_PUBLIC_`):
 
 Next.js 15 (App Router), React 19, TypeScript (strict), the
 [Coinbase Design System](https://github.com/coinbase/cds) (`@coinbase/cds-web`), viem and wagmi
-with Base Account on Base Sepolia (chain 84532, canonical USDC
+with browser wallets (MetaMask) and Coinbase Wallet on Base Sepolia (chain 84532, canonical USDC
 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`).
 
 ## Project layout
@@ -243,8 +250,9 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 ## Status
 
 Done: the engine, its evaluation and consumer demo; Payee Check verification, address changes, the
-payout check, the API and the audit log. Next: paying the allowed rows on Base Sepolia, shared
-storage for cross-device demos, and the stage demo.
+payout check, the API, the audit log, shared storage, and paying the allowed rows (built; first
+testnet payment pending). Next: WalletConnect, and the stage demo. Known gap: new Coinbase Wallet
+accounts can't sign on Base Sepolia until Coinbase fixes issue #363 (D33).
 
 ## Contributors
 

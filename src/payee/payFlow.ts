@@ -23,13 +23,32 @@ export type PayPhase =
   | { kind: 'confirming' }
   | { kind: 'recording' }
   | { kind: 'aborted'; problems: { key: string; name: string; reason: string }[] }
-  | { kind: 'failed'; message: string }
+  /** offerPerRow: the wallet's one-approval batch needed an account upgrade the user declined. */
+  | { kind: 'failed'; message: string; offerPerRow?: true }
   | { kind: 'done'; outcome: PayOutcome };
 
 export interface PayOutcome {
   transactions: { txHash: string; link: string; status: ExecutionJson['status'] }[];
   paidKeys: string[];
   unpaidKeys: string[];
+}
+
+/**
+ * How the wallet will ask for approval (D33), decided before signing and
+ * shown to the payer, never assumed:
+ * - one-approval: the wallet batches all rows (EIP-5792, atomic).
+ * - one-approval-after-upgrade: same, after the wallet upgrades the account
+ *   to a smart account (MetaMask's "ready" status, EIP-7702).
+ * - per-row: one transaction, and one approval, per row.
+ */
+export type PayMode = 'one-approval' | 'one-approval-after-upgrade' | 'per-row';
+
+/** Thrown by sendCalls when the user declined the smart-account upgrade (EIP-5792 error 5750). */
+export class UpgradeRejectedError extends Error {
+  constructor() {
+    super('Smart-account upgrade declined');
+    this.name = 'UpgradeRejectedError';
+  }
 }
 
 export interface PayDeps {
@@ -90,7 +109,15 @@ export async function executePayment(
   let id: string;
   try {
     id = await deps.sendCalls(buildTransferCalls(verified.rows));
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.name === 'UpgradeRejectedError') {
+      return finish({
+        kind: 'failed',
+        message:
+          'Paying in one approval needs the wallet to upgrade this account to a smart account, and that was declined. Nothing was paid. You can pay with one approval per row instead.',
+        offerPerRow: true,
+      });
+    }
     return finish({
       kind: 'failed',
       message: 'The wallet did not send the payment (cancelled or failed). Nothing was paid.',
@@ -112,8 +139,9 @@ export async function executePayment(
     return finish({ kind: 'failed', message: 'The payment failed onchain. Nothing was paid.' });
   }
 
-  // Record every transaction (one with EIP-5792; one per row if the wallet
-  // fell back to sequential sends). A row is paid if any transaction paid it.
+  // Record every transaction (one for a batch; one per row in per-row mode,
+  // possibly fewer if the payer stopped approving). A row is paid if any
+  // transaction paid it.
   deps.onPhase({ kind: 'recording' });
   const transactions: PayOutcome['transactions'] = [];
   const paid = new Set<string>();

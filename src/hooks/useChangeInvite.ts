@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
-import { useBaseAccount } from '@/hooks/useBaseAccount';
+import { useWallet } from '@/hooks/useWallet';
 import { changeTypedData } from '@/payee/eip712';
 import type { ChangeApproved, ChangeInviteView } from '@/payee/views';
 import { parseAddress } from '@/risk/address';
@@ -20,10 +20,14 @@ export type ChangeStep =
   | { kind: 'approved'; result: ChangeApproved }
   | { kind: 'error'; message: string };
 
+/** Shown after a failed Coinbase Wallet signature (base/account-sdk#363, D33). */
+const COINBASE_HINT =
+  ' If Coinbase Wallet said Base Sepolia is not supported, that is a known Coinbase issue for new accounts: use a browser wallet such as MetaMask instead.';
+
 export function useChangeInvite(token: string) {
   const [view, setView] = useState<AsyncState<ChangeInviteView>>({ status: 'loading' });
   const [step, setStep] = useState<ChangeStep>({ kind: 'idle' });
-  const wallet = useBaseAccount();
+  const wallet = useWallet();
 
   useEffect(() => {
     let cancelled = false;
@@ -46,11 +50,14 @@ export function useChangeInvite(token: string) {
     };
   }, [token]);
 
-  const connectWallet = useCallback(async () => {
-    setStep({ kind: 'connecting' });
-    const problem = await wallet.connectWallet();
-    setStep(problem ? { kind: 'error', message: problem } : { kind: 'idle' });
-  }, [wallet]);
+  const connectWallet = useCallback(
+    async (uid: string) => {
+      setStep({ kind: 'connecting' });
+      const problem = await wallet.connectWallet(uid);
+      setStep(problem ? { kind: 'error', message: problem } : { kind: 'idle' });
+    },
+    [wallet],
+  );
 
   const approve = useCallback(
     async (newAddressInput: string) => {
@@ -69,7 +76,9 @@ export function useChangeInvite(token: string) {
       if (!signature)
         return setStep({
           kind: 'error',
-          message: 'The signature was cancelled or failed. Nothing changed.',
+          message:
+            'The signature was cancelled or failed. Nothing changed.' +
+            (wallet.kind === 'coinbase' ? COINBASE_HINT : ''),
         });
       setStep({ kind: 'submitting' });
       try {
@@ -111,5 +120,6 @@ export function useChangeInvite(token: string) {
     connectWallet,
     approve,
     disconnect: wallet.disconnect,
+    walletOptions: wallet.options,
   };
 }
