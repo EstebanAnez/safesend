@@ -5,7 +5,12 @@ import { DEMO_ORG, DEMO_SEED } from '@/fixtures/payeeDemo';
 import { EAS_ABI, EAS_ADDRESS, PAYEE_SCHEMA_UID } from '@/payee/attestation';
 import type { Payee } from '@/payee/types';
 import { a } from '@/test/builders';
-import { planAttestation, recordAttestation } from './attestationService';
+import {
+  planAttestation,
+  planRevocation,
+  recordAttestation,
+  recordRevocation,
+} from './attestationService';
 import type { ReceiptReader, SchemaChecker } from './chain';
 import { MemoryPayeeStore } from './store/memory';
 
@@ -36,12 +41,16 @@ const schema = (registered: boolean | Error): SchemaChecker => ({
   },
 });
 
-function attested(recipient = WALLET, attester = DEMO_ORG.payerAddress): Log {
+function attested(
+  recipient = WALLET,
+  attester = DEMO_ORG.payerAddress,
+  eventName: 'Attested' | 'Revoked' = 'Attested',
+): Log {
   return {
     address: EAS_ADDRESS,
     topics: encodeEventTopics({
       abi: EAS_ABI,
-      eventName: 'Attested',
+      eventName,
       args: { recipient, attester, schemaUID: PAYEE_SCHEMA_UID },
     }),
     data: encodeAbiParameters(parseAbiParameters('bytes32'), [UID]),
@@ -125,5 +134,38 @@ describe('recordAttestation', () => {
     pending.name = 'TransactionReceiptNotFoundError';
     expect(await run(reader(pending))).toMatchObject({ ok: false, status: 409 });
     expect((await store.getPayee(DEMO_ORG.id, 'rosa'))?.verified?.attestation).toBeUndefined();
+  });
+});
+
+describe('revoking a stale stamp', () => {
+  const stale: Payee = {
+    ...signed,
+    staleAttestations: [{ uid: UID, address: WALLET, since: NOW }],
+  };
+  const p = { ...params, uid: UID };
+
+  it('plans a revoke only for a stamp that is waiting for it', async () => {
+    const store = await storeWith(stale);
+    const plan = await planRevocation(store, p);
+    expect(plan.ok && plan.value.calls.map((c) => c.to)).toEqual([EAS_ADDRESS]);
+    expect(await planRevocation(await storeWith(), p)).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('drops the stamp only after the chain shows it revoked, and logs it', async () => {
+    const store = await storeWith(stale);
+    const wrong = await recordRevocation(store, reader({ status: 'success', logs: [attested()] }), {
+      ...p,
+      txHash: TX,
+      now: NOW,
+    });
+    expect(wrong).toMatchObject({ ok: false, status: 400 });
+    const r = await recordRevocation(
+      store,
+      reader({ status: 'success', logs: [attested(WALLET, DEMO_ORG.payerAddress, 'Revoked')] }),
+      { ...p, txHash: TX, now: NOW },
+    );
+    expect(r.ok).toBe(true);
+    expect((await store.getPayee(DEMO_ORG.id, 'rosa'))?.staleAttestations).toEqual([]);
+    expect((await store.listAudit(DEMO_ORG.id)).at(-1)?.kind).toBe('attestation-revoked');
   });
 });

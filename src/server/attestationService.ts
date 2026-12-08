@@ -2,9 +2,12 @@ import type { Address, Hex } from 'viem';
 import {
   buildAttestCall,
   buildRegisterSchemaCall,
+  buildRevokeCall,
   checkPublishable,
+  dropStaleAttestation,
   easscanUrl,
   findAttestation,
+  findRevocation,
   PAYEE_SCHEMA_UID,
   publishProblemText,
 } from '@/payee/attestation';
@@ -126,6 +129,67 @@ export async function recordAttestation(
     at: params.now,
     summary: `${payee.name}'s verified wallet published onchain (EAS attestation)`,
     data: { address: verified.address, uid, txHash: params.txHash, link: easscanUrl(uid) },
+  });
+  return { ok: true, value: payeeView(updated) };
+}
+
+// --- Revoking a stale stamp (after an address change) ---------------------------
+
+export async function planRevocation(
+  store: PayeeStore,
+  params: { orgId: string; payeeId: string; uid: Hex },
+): Promise<ServiceResult<AttestationPlan>> {
+  const [org, payee] = await Promise.all([
+    store.getOrg(params.orgId),
+    store.getPayee(params.orgId, params.payeeId),
+  ]);
+  if (!org || !payee) return fail(404, 'No such payee.');
+  if (!(payee.staleAttestations ?? []).some((s) => s.uid === params.uid)) {
+    return fail(400, 'That stamp isn’t waiting to be revoked.');
+  }
+  return {
+    ok: true,
+    value: {
+      payer: org.payerAddress,
+      calls: [buildRevokeCall(params.uid)],
+      registersSchema: false,
+    },
+  };
+}
+
+export async function recordRevocation(
+  store: PayeeStore,
+  reader: ReceiptReader,
+  params: { orgId: string; payeeId: string; uid: Hex; txHash: Hex; now: number },
+): Promise<ServiceResult<PayeeView>> {
+  const [org, payee] = await Promise.all([
+    store.getOrg(params.orgId),
+    store.getPayee(params.orgId, params.payeeId),
+  ]);
+  if (!org || !payee) return fail(404, 'No such payee.');
+  const stale = (payee.staleAttestations ?? []).find((s) => s.uid === params.uid);
+  if (!stale) return { ok: true, value: payeeView(payee) };
+
+  let receipt: Awaited<ReturnType<ReceiptReader['getTransactionReceipt']>>;
+  try {
+    receipt = await reader.getTransactionReceipt({ hash: params.txHash });
+  } catch (e) {
+    if (isReceiptNotFound(e)) return fail(409, 'The transaction isn’t mined yet. Try again.');
+    return fail(503, 'Couldn’t read the transaction from Base Sepolia. Try again.');
+  }
+  if (receipt.status !== 'success') return fail(400, 'That transaction failed onchain.');
+  if (!findRevocation(receipt.logs, { attester: org.payerAddress, uid: params.uid })) {
+    return fail(400, 'That transaction doesn’t revoke this stamp.');
+  }
+  const updated = dropStaleAttestation(payee, params.uid);
+  await store.savePayee(updated);
+  await audit(store, {
+    orgId: org.id,
+    kind: 'attestation-revoked',
+    payeeId: payee.id,
+    at: params.now,
+    summary: `${payee.name}'s old onchain stamp revoked (address no longer used)`,
+    data: { address: stale.address, uid: params.uid, txHash: params.txHash },
   });
   return { ok: true, value: payeeView(updated) };
 }
