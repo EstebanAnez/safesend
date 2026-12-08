@@ -57,6 +57,11 @@ export interface Payee {
   expectedAddress?: Address;
   verified: VerifiedAddress | null;
   pendingChange: PendingChange | null;
+  /**
+   * Onchain stamps of addresses this payee no longer uses (D34). They still
+   * say "verified" onchain until the payer revokes them.
+   */
+  staleAttestations?: { uid: Hex; address: Address; since: number }[];
   createdAt: number;
 }
 

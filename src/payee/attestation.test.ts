@@ -14,7 +14,9 @@ import {
   buildAttestCall,
   buildRegisterSchemaCall,
   buildRevokeCall,
+  carryStaleAttestation,
   checkPublishable,
+  dropStaleAttestation,
   EAS_ABI,
   EAS_ADDRESS,
   findAttestation,
@@ -145,5 +147,25 @@ describe('EAS payee stamp (D34)', () => {
       expect(findRevocation([log], { attester: USER, uid: `0x${'44'.repeat(32)}` })).toBe(false);
       expect(findRevocation([attestedLog(good)], { attester: USER, uid: UID })).toBe(false);
     });
+  });
+});
+
+describe('stale stamps after an address change', () => {
+  const NEW = a('9f8e7d6c5b4a39281706f5e4d3c2b1a0918273ff');
+  const stamped = payee({ attestation: { uid: UID, txHash: UID, attestedAt: 1 } });
+  const moved: Payee = {
+    ...stamped,
+    verified: { address: NEW, verifiedAt: 2, method: 'signature', signature: SIG },
+  };
+
+  it('keeps the old stamp as stale when the address changes', () => {
+    const after = carryStaleAttestation(stamped, moved, 5);
+    expect(after.staleAttestations).toEqual([{ uid: UID, address: WALLET, since: 5 }]);
+    expect(dropStaleAttestation(after, UID).staleAttestations).toEqual([]);
+  });
+
+  it('does nothing without a stamp, or when the address is the same', () => {
+    expect(carryStaleAttestation(payee(), moved, 5).staleAttestations).toBeUndefined();
+    expect(carryStaleAttestation(stamped, stamped, 5).staleAttestations).toBeUndefined();
   });
 });

@@ -11,6 +11,7 @@ import {
   checkVerification,
   continuityErrorText,
 } from '@/payee/continuity';
+import { carryStaleAttestation } from '@/payee/attestation';
 import { changeTypedData, verificationTypedData } from '@/payee/eip712';
 import type { Invite, Payee } from '@/payee/types';
 import { payeeView } from '@/payee/views';
@@ -241,7 +242,11 @@ export async function submitVerification(
   if (!(await store.consumeInvite(token, now))) {
     return fail(409, 'This link was already used. Ask the payer for a new one.');
   }
-  const updated = applyVerification(payee, invite, wallet, signature, now);
+  const updated = carryStaleAttestation(
+    payee,
+    applyVerification(payee, invite, wallet, signature, now),
+    now,
+  );
   await store.savePayee(updated);
   await audit(store, {
     orgId: org.id,
@@ -463,7 +468,11 @@ export async function manualReverify(
   });
   if (!check.ok) return fail(400, continuityErrorText(check.error));
   const { address, note, by } = check.value;
-  const updated = applyManualReverification(payee, address, note, by, params.now);
+  const updated = carryStaleAttestation(
+    payee,
+    applyManualReverification(payee, address, note, by, params.now),
+    params.now,
+  );
   await store.savePayee(updated);
   await audit(store, {
     orgId: org.id,

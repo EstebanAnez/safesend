@@ -222,3 +222,28 @@ export function findRevocation(
 export function easscanUrl(uid: Hex): string {
   return `${EASSCAN_BASE_URL}/attestation/view/${uid}`;
 }
+
+/**
+ * After the verified address changed, keep the old address's stamp as stale
+ * so the payer is asked to revoke it. Same address, or no stamp: unchanged.
+ */
+export function carryStaleAttestation(before: Payee, after: Payee, now: number): Payee {
+  const old = before.verified;
+  if (!old?.attestation) return after;
+  if (after.verified && sameAddress(after.verified.address, old.address)) return after;
+  return {
+    ...after,
+    staleAttestations: [
+      ...(after.staleAttestations ?? []),
+      { uid: old.attestation.uid, address: old.address, since: now },
+    ],
+  };
+}
+
+/** Remove a stamp from the stale list once its revocation is confirmed onchain. */
+export function dropStaleAttestation(payee: Payee, uid: Hex): Payee {
+  return {
+    ...payee,
+    staleAttestations: (payee.staleAttestations ?? []).filter((s) => s.uid !== uid),
+  };
+}
