@@ -635,6 +635,13 @@ audit order, reset, transaction claims. Values are JSON strings with automatic d
 so the in-memory fake behaves like the real client. A dashboard poll costs 2 commands; the audit
 log keeps the newest 5,000 entries.
 
+**Incident, the day it went live:** with automatic deserialization off, the real client returns
+HGETALL as a flat `[field, value, …]` array, not an object. The in-memory fake returned an object,
+so every test passed and production's payee list failed with HTTP 500. Fixed in the adapter
+(`upstashClient.ts`), and `upstashClient.test.ts` now runs the real `@upstash/redis` client against
+a stubbed REST endpoint that answers in Upstash's wire format (including auto-pipelined requests).
+That test fails on the old adapter with the same error production logged.
+
 **Polling cap.** The dashboard polls every 1.5 s only while visible and waiting, and now stops after
 10 minutes with "Check again" (`MAX_WATCH_MS`). At 2 commands a poll that is at most 800 commands
 per forgotten tab, against the free tier's 500K a month.
