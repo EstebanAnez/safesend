@@ -30,6 +30,12 @@ export interface VerifiedAddress {
   note?: string;
   /** manual: who recorded it. */
   by?: string;
+  /** Set once this verification is published onchain as an EAS attestation (D34). */
+  attestation?: {
+    uid: Hex;
+    txHash: Hex;
+    attestedAt: number;
+  };
 }
 
 /** Approved by the CURRENT verified key; waiting for the new key to sign too. */
