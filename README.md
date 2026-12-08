@@ -56,6 +56,9 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
+   Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
+   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain.
 
 ## How it compares
 

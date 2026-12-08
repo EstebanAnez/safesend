@@ -648,3 +648,38 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D34. Verified payees as onchain attestations (EAS)
+
+**What.** A payee verified with a signature can be published as an **Ethereum Attestation Service**
+attestation on Base Sepolia: the payer wallet attests that it verified the payee's wallet. Anyone can
+check it on EAS Scan or onchain without trusting SafeSend's database. This is the first step towards
+the "verify once, reuse everywhere" open question in the PRD (P2, S19).
+
+**Contracts.** EAS `0x4200…0021` and SchemaRegistry `0x4200…0020` (OP Stack predeploys), read from
+the chain on 2026-12-08 (EAS 1.4.1-beta.3). No SafeSend contract is deployed.
+
+**Schema** (`src/payee/attestation.ts`): `bytes32 payeeRef, string method, uint64 verifiedAt,
+bytes32 signatureHash`, no resolver, revocable. The UID is derived from it, and the first stamp ever
+registers it in the same approval.
+
+- **Recipient:** the verified wallet. **Attester:** the org's payer wallet.
+- **No names onchain.** `payeeRef` is `keccak256("safesend:<orgId>:<payeeId>")`, and the payee's
+  EIP-712 signature appears only as a hash.
+- **Only signature verifications** can be published. A manual re-verification or seeded demo data
+  can't claim the payee proved control of the wallet.
+
+**Who sends it.** The payer clicks **Publish onchain** and approves in their own wallet. The server
+holds no key (decided with the team on 2026-12-08). Same pattern as paying (D31): the server returns
+the calls, and after mining it **reads the receipt itself**. It records the stamp only if the
+canonical EAS contract emitted `Attested` for our schema, from the payer, to the payee's verified
+wallet.
+
+**Address changes.** When a stamped payee moves to a new wallet (two-key change or manual), the old
+stamp is kept as **stale**. The dashboard shows "Old stamp still onchain" with **Revoke**, which
+sends the EAS revoke from the payer wallet, confirmed from the receipt the same way. Both actions are
+in the audit log.
+
+**Not yet done:** no stamp has been published on testnet yet. That needs the payer wallet with a
+little Base Sepolia ETH. Reading stamps back (for example a public "is this wallet verified by this
+payer?" check through the EAS GraphQL indexer) is a follow-up.
