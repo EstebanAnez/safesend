@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
 import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
@@ -19,17 +20,25 @@ import { ManualReverifyForm } from './ManualReverifyForm';
 import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
 
+/** The wallet SDK loads only when the payer publishes a stamp (like PayWallet on payouts). */
+const PublishWallet = dynamic(() => import('./PublishWallet'), {
+  ssr: false,
+  loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
+});
+
 /** What the right-hand panel is doing for one payee. */
 type Task =
   | { kind: 'verify'; payeeId: string; name: string; token: string }
   /** `from` is the verified address when the change started: done once it has moved. */
   | { kind: 'change'; payeeId: string; name: string; token: string; from: Address | null }
-  | { kind: 'manual'; payeeId: string; name: string };
+  | { kind: 'manual'; payeeId: string; name: string }
+  /** Publish a verification onchain from the payer wallet (D34). */
+  | { kind: 'publish'; payeeId: string; name: string; address: Address };
 
 type Progress = 'waiting' | 'approved-by-old-key' | 'done';
 
 function progressOf(task: Task, payee: PayeeView | undefined): Progress {
-  if (!payee || task.kind === 'manual') return 'waiting';
+  if (!payee || task.kind === 'manual' || task.kind === 'publish') return 'waiting';
   if (task.kind === 'verify') return payee.status === 'verified' ? 'done' : 'waiting';
   if (payee.status === 'change-pending') return 'approved-by-old-key';
   const moved = payee.status === 'verified' && payee.verifiedAddress !== task.from;
@@ -81,7 +90,7 @@ export function PayeeDashboard() {
   const startTask = useCallback((next: Task) => {
     lastProgress.current = 'waiting';
     setTask(next);
-    setWatching(next.kind !== 'manual');
+    setWatching(next.kind === 'verify' || next.kind === 'change');
     setError(null);
     requestAnimationFrame(() => focusWhenShown(panelRef.current));
   }, []);
@@ -129,6 +138,14 @@ export function PayeeDashboard() {
 
   const lostKey = useCallback(
     (p: PayeeView) => startTask({ kind: 'manual', payeeId: p.id, name: p.name }),
+    [startTask],
+  );
+
+  const publish = useCallback(
+    (p: PayeeView) => {
+      if (!p.verifiedAddress) return;
+      startTask({ kind: 'publish', payeeId: p.id, name: p.name, address: p.verifiedAddress });
+    },
     [startTask],
   );
 
@@ -217,6 +234,7 @@ export function PayeeDashboard() {
               onNewLink={newLink}
               onChange={changeLink}
               onLostKey={lostKey}
+              onPublish={publish}
             />
           )}
         </VStack>
@@ -224,7 +242,23 @@ export function PayeeDashboard() {
         <VStack gap={3}>
           {task && (
             <Box ref={panelRef}>
-              {task.kind === 'manual' ? (
+              {task.kind === 'publish' ? (
+                state.status === 'success' && (
+                  <PublishWallet
+                    payeeName={task.name}
+                    verifiedAddress={task.address}
+                    payer={state.data.org.payerAddress}
+                    plan={() => admin.attestationPlan(task.payeeId)}
+                    record={(txHash) => admin.recordAttestation(task.payeeId, txHash)}
+                    onDone={() => {
+                      setTask(null);
+                      setAnnouncement(`${task.name}'s verification is published onchain.`);
+                      void refresh();
+                    }}
+                    onCancel={() => setTask(null)}
+                  />
+                )
+              ) : task.kind === 'manual' ? (
                 <ManualReverifyForm
                   payeeName={task.name}
                   onSubmit={submitManual}

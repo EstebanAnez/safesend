@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { Button } from '@coinbase/cds-web/buttons';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
-import { Text } from '@coinbase/cds-web/typography';
+import { Link, Text } from '@coinbase/cds-web/typography';
 import { formatTime } from '@/lib/format';
 import type { PayeeView } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
@@ -17,6 +17,8 @@ interface Props {
   onNewLink: (payee: PayeeView) => void;
   onChange: (payee: PayeeView) => void;
   onLostKey: (payee: PayeeView) => void;
+  /** Publish a signature verification onchain (D34). */
+  onPublish: (payee: PayeeView) => void;
 }
 
 export const PayeeList = memo(function PayeeList({
@@ -25,6 +27,7 @@ export const PayeeList = memo(function PayeeList({
   onNewLink,
   onChange,
   onLostKey,
+  onPublish,
 }: Props) {
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
@@ -55,6 +58,11 @@ export const PayeeList = memo(function PayeeList({
                       → {displayAddress(p.pendingAddress)} (waiting for the new wallet)
                     </Text>
                   )}
+                  {p.attestation && (
+                    <Link href={p.attestation.url} openInNewWindow font="label2">
+                      Onchain stamp (EAS)
+                    </Link>
+                  )}
                   {p.verifiedAt !== null && (
                     <Text as="span" font="label2" color="fgMuted">
                       {formatTime(p.verifiedAt)}
@@ -72,7 +80,17 @@ export const PayeeList = memo(function PayeeList({
                   New link
                 </Button>
               ) : (
-                <HStack gap={1}>
+                <HStack gap={1} flexWrap="wrap">
+                  {p.status === 'verified' && p.method === 'signature' && !p.attestation && (
+                    <Button
+                      compact
+                      variant="secondary"
+                      onClick={() => onPublish(p)}
+                      accessibilityLabel={`Publish ${p.name}'s verification onchain`}
+                    >
+                      Publish onchain
+                    </Button>
+                  )}
                   {/* Seeded demo payees have no real key, so nobody could approve a change. */}
                   {p.method !== 'seeded' && (
                     <Button
