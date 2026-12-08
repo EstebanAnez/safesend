@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
 import { Banner } from '@coinbase/cds-web/banner';
+import { Button } from '@coinbase/cds-web/buttons';
 import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
@@ -46,7 +47,7 @@ export function PayeeDashboard() {
 
   // Poll only while a link we just created is waiting for the payee (and the tab is visible).
   const [watching, setWatching] = useState(false);
-  const { state, refresh } = usePayeeOrg({ watch: watching });
+  const { state, refresh, timedOut, resume } = usePayeeOrg({ watch: watching });
 
   const taskPayee = useMemo(
     () =>
@@ -230,7 +231,19 @@ export function PayeeDashboard() {
                   onCancel={() => setTask(null)}
                 />
               ) : (
-                <InviteCard {...cardCopy(task, progress, origin)} />
+                <VStack gap={1}>
+                  <InviteCard {...cardCopy(task, progress, origin)} />
+                  {timedOut && watching && (
+                    <HStack gap={1} alignItems="center" flexWrap="wrap">
+                      <Text as="p" font="label2" color="fgMuted" role="status">
+                        Stopped checking after 10 minutes.
+                      </Text>
+                      <Button compact variant="secondary" onClick={resume}>
+                        Check again
+                      </Button>
+                    </HStack>
+                  )}
+                </VStack>
               )}
             </Box>
           )}

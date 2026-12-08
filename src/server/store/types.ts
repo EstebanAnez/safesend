@@ -34,6 +34,13 @@ export interface PayeeStore {
   recordPayout(orgId: string, payout: { payeeId: string; amount: bigint }): Promise<void>;
   listPayouts(orgId: string): Promise<{ payeeId: string; amount: bigint }[]>;
 
+  /**
+   * Atomically claim a transaction hash so its payouts are recorded once.
+   * Returns false if it was already claimed. Claims survive a demo reset: a
+   * transaction pays once, whatever the demo state.
+   */
+  claimTransaction(txHash: string): Promise<boolean>;
+
   /** Wipe the org back to its fixtures (the demo reset). */
   reset(seed: DemoSeed): Promise<void>;
 }

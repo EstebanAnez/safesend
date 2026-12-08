@@ -8,7 +8,8 @@ An email can say "we changed our wallet", but it can't produce a signature from 
 previously verified address. SafeSend requires that signature for any address change.
 
 > **Testnet prototype.** Base Sepolia only, one fictional demo organization, synthetic data. Nothing
-> on the live site moves real money. Paying the allowed rows is the next slice.
+> on the live site moves real money. Paying the allowed rows (testnet USDC, one approval) is built
+> and tested against mocks; it has not yet made its first onchain payment.
 
 **Live:** [safesend-one.vercel.app/business](https://safesend-one.vercel.app/business) (Payee
 Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it builds on).
@@ -187,8 +188,15 @@ npm run dev          # http://localhost:3000, then open /business or /demo
 | `npm run eval`                      | Evaluate the rules on the holdouts and the business dev set                |
 | `npm run check:6492`                | Verify an undeployed smart-wallet signature against `BASE_SEPOLIA_RPC_URL` |
 
-Server-only environment variables: `DEMO_ADMIN_KEY` (presenter passcode; optional locally) and
-`BASE_SEPOLIA_RPC_URL` (smart-wallet signature checks; locally the public RPC is used without it).
+Server-only environment variables (none are `NEXT_PUBLIC_`):
+
+- `DEMO_ADMIN_KEY`: the presenter passcode (optional locally).
+- `BASE_SEPOLIA_RPC_URL`: smart-wallet signature checks and reading payout receipts (locally the
+  public RPC is used without it).
+- `DEMO_PAYER_ADDRESS`: the demo org's payer wallet (a public address; a synthetic placeholder
+  without it).
+- `KV_REST_API_URL` and `KV_REST_API_TOKEN`: Upstash Redis, used only on Vercel Production. Local
+  runs, tests and previews use memory.
 
 ## Built with
 

@@ -6,7 +6,7 @@ import { Button } from '@coinbase/cds-web/buttons';
 import { TextInput } from '@coinbase/cds-web/controls';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
-import { Text } from '@coinbase/cds-web/typography';
+import { Link, Text } from '@coinbase/cds-web/typography';
 import { formatUsdc } from '@/lib/amount';
 import type { CheckResultJson, ReasonJson } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
@@ -29,10 +29,12 @@ interface Props {
   onRecover: (row: BatchRow) => void;
   /** Amount HOLD only: release with who and why. Returns an error message or null. */
   onRelease: (row: BatchRow, by: string, why: string) => Promise<string | null>;
+  /** Set once the row was paid onchain: the explorer link ('' if unknown). */
+  paidLink?: string;
 }
 
 /** One payout row: decision first, then reasons on demand (D29). */
-export function PayoutRowCard({ row, last, onRecover, onRelease }: Props) {
+export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Props) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const r = row.result;
@@ -58,6 +60,7 @@ export function PayoutRowCard({ row, last, onRecover, onRelease }: Props) {
               ) : (
                 <Tag colorScheme="gray">Not checked</Tag>
               )}
+              {paidLink !== undefined && <Tag colorScheme="blue">Paid</Tag>}
               <Text as="p" font="headline">
                 {row.name}
               </Text>
@@ -71,6 +74,13 @@ export function PayoutRowCard({ row, last, onRecover, onRelease }: Props) {
             {lead && (
               <Text as="p" font="label2">
                 {lead.title}
+              </Text>
+            )}
+            {paidLink && (
+              <Text as="p" font="label2">
+                <Link href={paidLink} openInNewWindow>
+                  View the payment to {row.name} on the explorer
+                </Link>
               </Text>
             )}
           </VStack>

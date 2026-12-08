@@ -1,4 +1,4 @@
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, http, type Log } from 'viem';
 import { baseSepolia } from 'viem/chains';
 import type { TypedDataVerifier } from './signature';
 
@@ -15,6 +15,21 @@ export type ServerVerifier =
 
 function baseSepoliaClient(url?: string) {
   return createPublicClient({ chain: baseSepolia, transport: http(url) });
+}
+
+/** What confirming a payout needs: the transaction's receipt. */
+export interface ReceiptReader {
+  getTransactionReceipt(args: { hash: `0x${string}` }): Promise<{
+    status: 'success' | 'reverted';
+    logs: Log[];
+  }>;
+}
+
+/** Same RPC rules as signatures: configured URL, or the public one outside production. */
+export function getReceiptReader(env: NodeJS.ProcessEnv = process.env): ReceiptReader | null {
+  const url = env.BASE_SEPOLIA_RPC_URL?.trim();
+  if (url) return baseSepoliaClient(url);
+  return env.NODE_ENV !== 'production' ? baseSepoliaClient() : null;
 }
 
 export function getServerVerifier(env: NodeJS.ProcessEnv = process.env): ServerVerifier {

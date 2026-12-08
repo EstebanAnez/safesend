@@ -17,6 +17,12 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   await expect(summary.getByText('3 Allow')).toBeVisible();
   await expect(summary.getByText('4 Hold')).toBeVisible();
   await expect(summary.getByText('1 Block')).toBeVisible();
+
+  // Paying (D31): only the allowed rows, only from the payer wallet. Nothing is
+  // connected or sent in e2e; the wallet SDK loads only now.
+  const pay = page.getByRole('region', { name: 'Pay the allowed rows' });
+  await expect(pay.getByRole('button', { name: 'Connect the payer wallet' })).toBeVisible();
+  await expect(pay.getByRole('button', { name: /^Pay 3 rows/ })).toBeDisabled();
   await axe(page);
 
   // The lookalike row: the comparison, and one click to the verified address instead.
@@ -52,6 +58,9 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   await emailed.getByRole('button', { name: /Show reasons for Café Yungas, 260 USDC/ }).click();
   await expect(emailed.getByText("An email can't change this.", { exact: false })).toBeVisible();
   await expect(emailed.getByRole('button', { name: 'Release with this note' })).toHaveCount(0);
+
+  // The recovered row and the released amount join the rows to pay; holds never do.
+  await expect(pay.getByRole('button', { name: /^Pay 5 rows/ })).toBeVisible();
 });
 
 test('payout check: a CSV with bad rows lists each problem by line', async ({ page }) => {

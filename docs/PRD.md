@@ -1,7 +1,8 @@
 # SafeSend Payee Check: PRD
 
 > **Status:** testnet prototype (Base Sepolia). Payees, verification, address changes, the payout
-> check, the API and the audit log work in the demo; paying the allowed rows is next (S13). Nothing
+> check, the API and the audit log work in the demo; paying the allowed rows is built (S13) and
+> waits for its first testnet payment. Nothing
 > here has been measured with real customers. The consumer send flow that came first is documented
 > in `docs/PRD-consumer.md`.
 
@@ -107,7 +108,7 @@ Priority: **P0** in the demo now; **P1** next (execution, storage, the stage dem
 | B12 | P2       | Read-only threat feed of suspected poisoning on Base mainnet                                                                                                                                               | S18                                               |
 | B13 | P2       | Portable verifications as onchain attestations (EAS)                                                                                                                                                       | S19                                               |
 
-**Non-functional:** testnet only; secrets server-side (`DEMO_ADMIN_KEY`, `BASE_SEPOLIA_RPC_URL`);
+**Non-functional:** testnet only; secrets server-side (`DEMO_ADMIN_KEY`, `BASE_SEPOLIA_RPC_URL`, the Upstash token);
 rate limits that survive a room of phones on one Wi-Fi (D27); every number in docs cited or labelled
 as a hypothesis.
 
