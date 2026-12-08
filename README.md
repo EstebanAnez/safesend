@@ -56,6 +56,9 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
+   Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
+   planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
 
 ## How it compares
 

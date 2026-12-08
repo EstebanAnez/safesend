@@ -648,3 +648,34 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D33. Wallet scan: the engine on a real wallet's history
+
+**What.** `/business/scan` takes any Base Sepolia wallet and runs the engine over its real history:
+who the wallet verifiably paid, who paid it, and which entries are planted look-alikes of those
+addresses, with the character comparison and an explorer link for each. `GET /api/scan?address=`
+serves the same result. Read-only; nothing is signed or sent.
+
+**How** (`src/server/walletScan.ts`, with the decisions in pure `src/risk/scan.ts`):
+
+- **Blockscout lists, the chain decides.** Blockscout v2 (public, no key) gives the latest 50 ERC-20
+  transfers, including tokens that aren't USDC. Each transaction's receipt then comes from the RPC
+  (batched), and the existing signer rule (D5, ERC-4337 included) decides who authorized each
+  transfer. A Transfer event naming the wallet as sender is never taken as proof on its own.
+- **Same sets as the consumer engine, minus contacts.** Trust = canonical-USDC, non-zero sends
+  signed by the wallet, excluding anything that first arrived by planting (D10). Protected = trust
+  plus verified, above-dust inbound senders (D14). Each entry is then classified with
+  `classifyHistoryEntry`: suspected poisoning (planted and imitates a protected address), suspicious
+  origin (planted, imitates nobody we can see), or normal.
+- **Honest coverage.** If the explorer has more pages, the page says only the latest 50 were read.
+  A receipt that can't be read leaves that transfer's signer unknown, so it can't create trust,
+  and the page counts those. An explorer failure is an error, never an empty "clean" scan.
+- **Gasless transfers show as "signed by someone else".** Much testnet USDC moves by
+  `transferWithAuthorization` (EIP-3009), submitted by a relayer. Under D5 the relayer is the
+  transaction's sender, so those sends don't count as payments the wallet made. That is
+  conservative: it can miss protection, never create false trust. Recognising EIP-3009
+  authorizations is a possible follow-up.
+
+**Observed on testnet (2026-12-08, not a measurement):** three busy wallets each had 19 to 27
+planted-looking dust entries and no look-alikes of their real counterparties. Testnet wallets are
+rarely targeted; a staged attack (S15) is the way to show a positive on stage.
