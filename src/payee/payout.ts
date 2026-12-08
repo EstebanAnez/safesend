@@ -20,6 +20,7 @@ import type { Org, Payee, VerificationMethod } from './types';
  *   payee verified, or the amount is far above this payee's own history (D11,
  *   per payee only: fewer than 3 payouts means no amount signal; D25).
  *   Only the amount HOLD can be released, with a logged note.
+ * - HOLD (not releasable): the payee reported an address change as "not me" (D35).
  * - ALLOW: a verified payee, the exact verified address, nothing else.
  */
 
@@ -30,6 +31,7 @@ export type PayoutCode =
   | 'PAYEE_UNKNOWN'
   | 'PAYEE_UNVERIFIED'
   | 'ADDRESS_NOT_VERIFIED'
+  | 'PAYEE_FROZEN'
   | 'AMOUNT_UNUSUAL'
   | 'AMOUNT_RELEASED'
   | 'FIRST_PAYOUT'
@@ -174,6 +176,15 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
       code: 'PAYEE_UNKNOWN',
       title: 'No verified payee by this name',
       explanation: `SafeSend has no payee called "${(row.name ?? row.payeeId ?? '').trim()}". Add them and ask them to verify their wallet before paying.`,
+    });
+  }
+  // The payee said an address change "wasn't me" (D35): nothing is paid until the payer
+  // confirms with them and unfreezes. Not releasable like the amount HOLD.
+  if (payee.frozen) {
+    return hold(base, {
+      code: 'PAYEE_FROZEN',
+      title: `${payee.name} reported a change they didn't make`,
+      explanation: `${payee.name} answered "this wasn't me" to an address-change alert, so their payouts are frozen. Call them on a number you already have, then unfreeze them on the Payees page.`,
     });
   }
   if (!payee.verified) {
