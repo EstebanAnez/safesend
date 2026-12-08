@@ -30,6 +30,12 @@ export interface VerifiedAddress {
   note?: string;
   /** manual: who recorded it. */
   by?: string;
+  /**
+   * Set when this address REPLACED an earlier verified one (a completed
+   * two-key change, or a manual re-verification after a lost key). Starts the
+   * cooling-off period (D32). Absent for a payee's first verification.
+   */
+  previousAddress?: Address;
 }
 
 /** Approved by the CURRENT verified key; waiting for the new key to sign too. */

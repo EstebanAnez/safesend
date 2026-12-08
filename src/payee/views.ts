@@ -1,5 +1,6 @@
 import type { Address } from 'viem';
 import type { CharacterComparison } from '@/risk/types';
+import { coolingOffEndsAt } from './continuity';
 import type { PayoutDecision, PayoutReason } from './payout';
 import type { Invite, Org, Payee, VerificationMethod } from './types';
 
@@ -15,6 +16,8 @@ export interface PayeeView {
   method: VerificationMethod | null;
   pendingAddress: Address | null;
   expectedAddress: Address | null;
+  /** Unix seconds: when a replaced address can first be paid (D32), or null. */
+  coolingOffUntil: number | null;
 }
 
 export interface OrgState {
@@ -33,6 +36,7 @@ export function payeeView(p: Payee): PayeeView {
     method: p.verified?.method ?? null,
     pendingAddress: p.pendingChange?.newAddress ?? null,
     expectedAddress: p.expectedAddress ?? null,
+    coolingOffUntil: coolingOffEndsAt(p),
   };
 }
 

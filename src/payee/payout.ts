@@ -7,6 +7,7 @@ import { amountBaseline, exceedsBaseline } from '@/risk/amount';
 import { evaluateRisk } from '@/risk/evaluate';
 import { buildNameBook } from '@/risk/names';
 import type { Reason, RiskConfig } from '@/risk/types';
+import { ADDRESS_CHANGE_COOLING_OFF_SECONDS, coolingOffEndsAt } from './continuity';
 import type { Org, Payee, VerificationMethod } from './types';
 
 /**
@@ -20,6 +21,8 @@ import type { Org, Payee, VerificationMethod } from './types';
  *   payee verified, or the amount is far above this payee's own history (D11,
  *   per payee only: fewer than 3 payouts means no amount signal; D25).
  *   Only the amount HOLD can be released, with a logged note.
+ * - HOLD (not releasable): the verified address replaced an earlier one less
+ *   than 48 hours ago (cooling-off, D32).
  * - ALLOW: a verified payee, the exact verified address, nothing else.
  */
 
@@ -30,6 +33,7 @@ export type PayoutCode =
   | 'PAYEE_UNKNOWN'
   | 'PAYEE_UNVERIFIED'
   | 'ADDRESS_NOT_VERIFIED'
+  | 'ADDRESS_COOLING_OFF'
   | 'AMOUNT_UNUSUAL'
   | 'AMOUNT_RELEASED'
   | 'FIRST_PAYOUT'
@@ -62,6 +66,8 @@ export interface PayoutContext {
   /** Past payouts actually executed by this org, for the amount rule. */
   history: readonly { payeeId: string; amount: bigint }[];
   config: RiskConfig;
+  /** Unix seconds: the cooling-off period on a changed address is measured against it (D32). */
+  now: number;
   /** An approver released this row's amount HOLD (never any other HOLD, never a BLOCK). */
   amountRelease?: { by: string; why: string };
 }
@@ -192,6 +198,23 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
       explanation: pending
         ? `${payee.name} approved moving to this address from their verified wallet, but the new wallet hasn't signed yet. Payments go to it once it does.`
         : `An email can't change this. Ask ${payee.name} to approve the change from their verified wallet.`,
+    });
+  }
+
+  // 2b. Cooling-off (D32): a REPLACED address waits before it can be paid, even
+  // though both keys (or a manual check) approved it. Not releasable: the wait
+  // is what gives the real payee time to notice a change they didn't make.
+  const coolingEnds = coolingOffEndsAt(payee);
+  if (coolingEnds !== null && ctx.now < coolingEnds) {
+    const hoursLeft = Math.ceil((coolingEnds - ctx.now) / 3600);
+    const how =
+      payee.verified.method === 'manual'
+        ? 'after a manual re-verification'
+        : 'with signatures from the old and new wallets';
+    return hold(base, {
+      code: 'ADDRESS_COOLING_OFF',
+      title: `${payee.name}'s address changed recently`,
+      explanation: `This address replaced ${payee.name}'s previous one ${how}. New addresses can be paid ${ADDRESS_CHANGE_COOLING_OFF_SECONDS / 3600} hours after a change, so the real ${payee.name} has time to report a change they didn't make. Payable in about ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}.`,
     });
   }
 
