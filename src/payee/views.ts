@@ -15,6 +15,10 @@ export interface PayeeView {
   method: VerificationMethod | null;
   pendingAddress: Address | null;
   expectedAddress: Address | null;
+  /** The payee answered "this wasn't me" to an address-change alert (D35). */
+  frozen: boolean;
+  /** "Was this you?" alerts not yet answered. Tokens stay out of this public view. */
+  alertsWaiting: number;
 }
 
 export interface OrgState {
@@ -33,6 +37,8 @@ export function payeeView(p: Payee): PayeeView {
     method: p.verified?.method ?? null,
     pendingAddress: p.pendingChange?.newAddress ?? null,
     expectedAddress: p.expectedAddress ?? null,
+    frozen: Boolean(p.frozen),
+    alertsWaiting: (p.alerts ?? []).filter((a) => a.response === null).length,
   };
 }
 
