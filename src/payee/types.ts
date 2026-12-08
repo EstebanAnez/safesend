@@ -95,6 +95,8 @@ export type AuditKind =
   | 'payout-decision'
   | 'payout-released'
   | 'payout-executed'
+  | 'attestation-published'
+  | 'attestation-revoked'
   | 'demo-reset';
 
 /** Append-only. Never edited or deleted (except a demo reset, which is itself logged). */

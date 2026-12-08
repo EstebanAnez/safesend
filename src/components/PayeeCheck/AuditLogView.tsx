@@ -21,6 +21,8 @@ const KIND_LABEL: Record<AuditKind, string> = {
   'payout-decision': 'Payout decision',
   'payout-released': 'Amount hold released',
   'payout-executed': 'Payout sent',
+  'attestation-published': 'Published onchain (EAS)',
+  'attestation-revoked': 'Onchain stamp revoked',
   'demo-reset': 'Demo reset',
 };
 
