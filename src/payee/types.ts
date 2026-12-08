@@ -51,7 +51,28 @@ export interface Payee {
   expectedAddress?: Address;
   verified: VerifiedAddress | null;
   pendingChange: PendingChange | null;
+  /** "Was this you?" alerts sent to the payee's contact about address changes (D35). */
+  alerts?: ChangeAlert[];
+  /** Set when the payee answered "this wasn't me": every payout is HOLD until the payer clears it. */
+  frozen?: { at: number; alertToken: string } | null;
   createdAt: number;
+}
+
+/**
+ * "Was this you?" (D35): sent to the payee's contact on file when their payout
+ * address is about to change or was changed manually. The link lets the real
+ * payee say it wasn't them, which freezes payouts. Possession of the token is
+ * what lets someone answer, like an invite.
+ */
+export interface ChangeAlert {
+  token: string;
+  kind: 'change-approved' | 'manual-reverification';
+  /** The verified address at the time (null if there was none). */
+  fromAddress: Address | null;
+  toAddress: Address;
+  createdAt: number;
+  expiresAt: number;
+  response: { answer: 'me' | 'not-me'; at: number } | null;
 }
 
 /**
@@ -89,6 +110,10 @@ export type AuditKind =
   | 'payout-decision'
   | 'payout-released'
   | 'payout-executed'
+  | 'change-alert-sent'
+  | 'change-confirmed-by-payee'
+  | 'change-reported-by-payee'
+  | 'payee-unfrozen'
   | 'demo-reset';
 
 /** Append-only. Never edited or deleted (except a demo reset, which is itself logged). */

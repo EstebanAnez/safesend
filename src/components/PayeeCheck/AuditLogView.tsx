@@ -21,6 +21,10 @@ const KIND_LABEL: Record<AuditKind, string> = {
   'payout-decision': 'Payout decision',
   'payout-released': 'Amount hold released',
   'payout-executed': 'Payout sent',
+  'change-alert-sent': '"Was this you?" sent',
+  'change-confirmed-by-payee': 'Payee confirmed the change',
+  'change-reported-by-payee': 'Payee reported: not me',
+  'payee-unfrozen': 'Payouts unfrozen',
   'demo-reset': 'Demo reset',
 };
 
