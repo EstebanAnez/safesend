@@ -1,6 +1,5 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { E2E_ADMIN_KEY } from '../playwright.config';
-import { DEMO_ORG } from '../src/fixtures/payeeDemo';
 import { expect, test } from './fixtures';
 import { installMockWallet } from './mockWallet';
 import { addPayee, axe, uniqueName } from './payeeHelpers';
@@ -58,8 +57,12 @@ for (const [label, capabilities, text] of [
   ['one approval per row when it cannot batch', undefined, /one approval per row \(3 approvals\)/],
 ] as const) {
   test(`pay panel states the approval mode before signing: ${label}`, async ({ page }) => {
+    // The payer the server is configured with (DEMO_PAYER_ADDRESS, or the fixture's placeholder).
+    const state = (await (await page.request.get('/api/payee/state')).json()) as {
+      org: { payerAddress: `0x${string}` };
+    };
     await installMockWallet(page, {
-      address: DEMO_ORG.payerAddress,
+      address: state.org.payerAddress,
       ...(capabilities ? { capabilities } : {}),
     });
     await page.goto('/business/payouts');

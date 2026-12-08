@@ -12,6 +12,7 @@ import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
 import { demoBatchCsv } from '@/fixtures/payeeDemo';
+import { useHydrationMarker } from '@/hooks/useHydrationMarker';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
@@ -45,6 +46,7 @@ const toRequest = (r: BatchRow, release?: { by: string; why: string }): BatchRow
 /** Payout check (D29): upload or type rows, get ALLOW / HOLD / BLOCK with reasons. */
 export function PayoutBatch() {
   const admin = usePayeeAdmin();
+  const hydrationMarker = useHydrationMarker();
   const fileId = useId();
   const [rows, setRows] = useState<BatchRow[]>([]);
   const [problems, setProblems] = useState<CsvProblem[]>([]);
@@ -126,7 +128,7 @@ export function PayoutBatch() {
   const payable = allowed.filter((r) => !paid.has(r.key));
 
   return (
-    <VStack gap={4}>
+    <VStack gap={4} {...hydrationMarker}>
       <AccessibilityAnnouncer message={announcement} />
       <VStack gap={1}>
         <Text as="h1" font="title2">

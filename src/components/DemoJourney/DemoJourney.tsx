@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
+import { useHydrationMarker } from '@/hooks/useHydrationMarker';
 import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
 import { ControlGroup, Radio, TextInput } from '@coinbase/cds-web/controls';
@@ -81,6 +82,7 @@ export function DemoJourney({ scenarioId }: { scenarioId: string }) {
     testSends,
     recordTestSend,
   } = useDemoScenario(scenarioId, simulation);
+  const hydrationMarker = useHydrationMarker();
   const [recipientInput, setRecipientInput] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -531,7 +533,7 @@ export function DemoJourney({ scenarioId }: { scenarioId: string }) {
   })();
 
   return (
-    <VStack gap={4}>
+    <VStack gap={4} {...hydrationMarker}>
       <AccessibilityAnnouncer message={announcement} />
       {header}
 
