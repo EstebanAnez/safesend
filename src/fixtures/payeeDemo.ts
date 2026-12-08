@@ -47,11 +47,26 @@ export const DEMO_PAYEES: readonly Payee[] = [
 const usdc = (n: number) => BigInt(Math.round(n * 1_000_000));
 
 /** Café Yungas has been paid about 250 USDC three times: the per-payee amount baseline (D25). */
-export const DEMO_PAYOUT_HISTORY: readonly { payeeId: string; amount: bigint }[] = [
-  { payeeId: 'cafe-yungas', amount: usdc(240) },
-  { payeeId: 'cafe-yungas', amount: usdc(255) },
-  { payeeId: 'cafe-yungas', amount: usdc(260) },
+const HISTORY_FULL: readonly [payeeId: string, usdc: number][] = [
+  ['cafe-yungas', 240],
+  ['cafe-yungas', 255],
+  ['cafe-yungas', 260],
 ];
+
+/**
+ * Amounts are scaled for the deployed demo so the payer wallet can actually
+ * pay the batch (D32). Rounded DOWN to cents, so a scaled batch never exceeds
+ * its cap; never below 0.01.
+ */
+const scaled = (n: number, scale: number) => Math.max(0.01, Math.floor(n * scale * 100) / 100);
+
+/** Past payouts at a given scale: 1 is full size; the batch and its history share one scale. */
+export function demoPayoutHistory(scale = 1): { payeeId: string; amount: bigint }[] {
+  return HISTORY_FULL.map(([payeeId, n]) => ({ payeeId, amount: usdc(scaled(n, scale)) }));
+}
+
+export const DEMO_PAYOUT_HISTORY: readonly { payeeId: string; amount: bigint }[] =
+  demoPayoutHistory();
 
 /** Everything a demo reset restores. */
 export const DEMO_SEED = {
@@ -75,36 +90,44 @@ export const DEMO_ATTACK = {
   cafeEmailedWallet: synth('cafe-emailed-wallet'),
 } as const;
 
+/** The sample batch at full size: every outcome in 8 rows (S12). */
+const SAMPLE_BATCH_FULL = (): [name: string, address: string, usdc: number, memo: string][] => [
+  ['Textiles Sucre SRL', verifiedAddress('textiles-sucre'), 1200, 'INV-1041'],
+  ['Café Yungas', verifiedAddress('cafe-yungas'), 260, 'INV-2208'],
+  ['Daniela Quispe (contractor)', verifiedAddress('daniela-quispe'), 800, 'November design work'],
+  ['Café Yungas', verifiedAddress('cafe-yungas'), 2400, 'URGENT prepayment (requested by phone)'],
+  [
+    'Textiles Sucre SRL',
+    DEMO_ATTACK.textilesLookalike,
+    1200,
+    'INV-1041 (address from email of Dec 6)',
+  ],
+  ['Café Yungas', DEMO_ATTACK.cafeEmailedWallet, 260, '"We updated our wallet" email'],
+  ['Logística Oruro', synth('oruro-real'), 450, 'Freight, first invoice'],
+  ['Andes Freight Co', synth('unknown-vendor'), 3100, 'Invoice from a new sender'],
+];
+
+/** 9,670 USDC: the full-size sample batch's total. */
+export const SAMPLE_BATCH_FULL_TOTAL = SAMPLE_BATCH_FULL().reduce((s, r) => s + r[2], 0);
+
+/** The scale that brings the sample batch's total to at most `totalUsdc`. */
+export function demoScale(totalUsdc: number): number {
+  return totalUsdc / SAMPLE_BATCH_FULL_TOTAL;
+}
+
+const amountText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
 /**
- * A small payout batch that shows every outcome (S12). The 20-row stage batch
- * comes with the presenter route (S16).
+ * The sample batch as CSV. Scaled, every amount keeps its ratio to the
+ * history above, so each row gets the same decision at any scale.
  */
-export function demoBatchCsv(): string {
-  const rows: [string, string, string, string][] = [
-    ['Textiles Sucre SRL', verifiedAddress('textiles-sucre'), '1200', 'INV-1041'],
-    ['Café Yungas', verifiedAddress('cafe-yungas'), '260', 'INV-2208'],
-    [
-      'Daniela Quispe (contractor)',
-      verifiedAddress('daniela-quispe'),
-      '800',
-      'November design work',
-    ],
-    [
-      'Café Yungas',
-      verifiedAddress('cafe-yungas'),
-      '2400',
-      'URGENT prepayment (requested by phone)',
-    ],
-    [
-      'Textiles Sucre SRL',
-      DEMO_ATTACK.textilesLookalike,
-      '1200',
-      'INV-1041 (address from email of Dec 6)',
-    ],
-    ['Café Yungas', DEMO_ATTACK.cafeEmailedWallet, '260', '"We updated our wallet" email'],
-    ['Logística Oruro', synth('oruro-real'), '450', 'Freight, first invoice'],
-    ['Andes Freight Co', synth('unknown-vendor'), '3100', 'Invoice from a new sender'],
-  ];
+export function demoBatchCsv(scale = 1): string {
+  const rows = SAMPLE_BATCH_FULL().map(([name, address, n, memo]) => [
+    name,
+    address,
+    amountText(scale === 1 ? n : scaled(n, scale)),
+    memo,
+  ]);
   return ['name,address,amount,memo', ...rows.map((r) => r.map(csvCell).join(','))].join('\n');
 }
 

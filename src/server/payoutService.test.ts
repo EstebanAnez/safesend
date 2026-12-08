@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DEMO_ATTACK, DEMO_ORG, DEMO_SEED, demoBatchCsv } from '@/fixtures/payeeDemo';
+import { DEMO_ATTACK, DEMO_ORG, DEMO_SEED, demoBatchCsv, demoScale } from '@/fixtures/payeeDemo';
 import { parsePayoutCsv } from '@/payee/csv';
+import { demoSeed } from './payer';
 import { checkRows, recordRelease } from './payoutService';
 import { MemoryPayeeStore } from './store/memory';
 
@@ -14,6 +15,40 @@ async function setup() {
 }
 
 describe('payout service', () => {
+  it.each([1, 24, 60])(
+    'the sample batch scaled to %s USDC keeps every decision and stays under its cap (D32)',
+    async (cap) => {
+      const store = new MemoryPayeeStore();
+      const scale = cap === 1 ? 1 : demoScale(cap);
+      await store.reset(cap === 1 ? DEMO_SEED : demoSeed({ DEMO_BATCH_TOTAL_USDC: String(cap) }));
+      const parsed = parsePayoutCsv(demoBatchCsv(scale));
+      expect(parsed.problems).toEqual([]);
+      if (cap !== 1) {
+        const total = parsed.rows.reduce((s, r) => s + r.amount, 0n);
+        expect(total).toBeLessThanOrEqual(BigInt(cap) * 1_000_000n);
+        // Invoice-like cents, never a dust-looking fraction.
+        for (const r of parsed.rows) expect(r.amount % 10_000n).toBe(0n);
+      }
+      const results = await checkRows(store, {
+        orgId: DEMO_ORG.id,
+        rows: parsed.rows.map((r) => ({ key: String(r.line), ...r })),
+        source: 'dashboard',
+        now: NOW,
+      });
+      expect(results?.map((r) => r.result.decision)).toEqual([
+        'ALLOW',
+        'ALLOW',
+        'ALLOW',
+        'HOLD',
+        'BLOCK',
+        'HOLD',
+        'HOLD',
+        'HOLD',
+      ]);
+      expect(results?.[3]?.result.reasons[0]?.code).toBe('AMOUNT_UNUSUAL');
+    },
+  );
+
   it('the sample batch shows every outcome, each logged with the engine version', async () => {
     const store = await setup();
     const parsed = parsePayoutCsv(demoBatchCsv());

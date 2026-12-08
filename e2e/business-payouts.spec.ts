@@ -41,7 +41,7 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   // The unusual amount: only an approver's note releases it.
   const urgent = rows.filter({ hasText: 'URGENT prepayment' });
   await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
-  await urgent.getByRole('button', { name: /Show reasons for Café Yungas, 2,400 USDC/ }).click();
+  await urgent.getByRole('button', { name: /Show reasons for Café Yungas, 5.95 USDC/ }).click();
   await urgent.getByLabel(/Approved by/).fill('Carla');
   await urgent.getByLabel('Why this amount is expected').fill('ok');
   await urgent.getByRole('button', { name: 'Release with this note' }).click();
@@ -55,7 +55,7 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   // The emailed "new wallet" stays held: there is nothing to release.
   const emailed = rows.filter({ hasText: 'We updated our wallet' });
   await expect(emailed.getByText('Hold', { exact: true })).toBeVisible();
-  await emailed.getByRole('button', { name: /Show reasons for Café Yungas, 260 USDC/ }).click();
+  await emailed.getByRole('button', { name: /Show reasons for Café Yungas, 0.64 USDC/ }).click();
   await expect(emailed.getByText("An email can't change this.", { exact: false })).toBeVisible();
   await expect(emailed.getByRole('button', { name: 'Release with this note' })).toHaveCount(0);
 
