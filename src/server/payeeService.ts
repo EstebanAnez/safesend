@@ -11,6 +11,7 @@ import {
   checkVerification,
   continuityErrorText,
 } from '@/payee/continuity';
+import { addAlert } from '@/payee/alerts';
 import { changeTypedData, verificationTypedData } from '@/payee/eip712';
 import type { Invite, Payee } from '@/payee/types';
 import { payeeView } from '@/payee/views';
@@ -23,6 +24,7 @@ import type {
 } from '@/payee/views';
 import { parseAddress } from '@/risk/address';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
+import { auditAlertSent } from './alertService';
 import { audit } from './audit';
 import { verifyPayeeSignature } from './signature';
 import type { TypedDataVerifier } from './signature';
@@ -417,7 +419,12 @@ export async function submitChangeApproval(
     expectedAddress: newAddress,
     completesChange: true,
   });
-  const updated = applyChangeApproval(payee, newAddress, signature, completion.token, now);
+  // "Was this you?" goes to the payee's contact on file (D35): the second channel.
+  const updated = addAlert(
+    applyChangeApproval(payee, newAddress, signature, completion.token, now),
+    { token: newToken(), kind: 'change-approved', toAddress: newAddress },
+    now,
+  );
   await store.savePayee(updated);
   await audit(store, {
     orgId: org.id,
@@ -426,6 +433,13 @@ export async function submitChangeApproval(
     at: now,
     summary: `${payee.name} approved moving to a new address from the verified wallet. Waiting for the new wallet to verify.`,
     data: { from: currentWallet, to: newAddress, signer: sig.kind },
+  });
+  await auditAlertSent(store, {
+    orgId: org.id,
+    payee,
+    kind: 'change-approved',
+    toAddress: newAddress,
+    now,
   });
   return { ok: true, value: { payee: payeeView(updated), completionToken: completion.token } };
 }
@@ -463,7 +477,18 @@ export async function manualReverify(
   });
   if (!check.ok) return fail(400, continuityErrorText(check.error));
   const { address, note, by } = check.value;
-  const updated = applyManualReverification(payee, address, note, by, params.now);
+  // Alert first, so it records the address being replaced (D35).
+  const updated = applyManualReverification(
+    addAlert(
+      payee,
+      { token: newToken(), kind: 'manual-reverification', toAddress: address },
+      params.now,
+    ),
+    address,
+    note,
+    by,
+    params.now,
+  );
   await store.savePayee(updated);
   await audit(store, {
     orgId: org.id,
@@ -472,6 +497,13 @@ export async function manualReverify(
     at: params.now,
     summary: `${payee.name} re-verified manually by ${by} (weaker than a signature)`,
     data: { from: payee.verified?.address ?? '', to: address, by, note },
+  });
+  await auditAlertSent(store, {
+    orgId: org.id,
+    payee,
+    kind: 'manual-reverification',
+    toAddress: address,
+    now: params.now,
   });
   return { ok: true, value: payeeView(updated) };
 }
