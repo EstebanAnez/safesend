@@ -1,7 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CheckResultJson, ExecutionJson } from '@/payee/views';
+import type { Address, Hex } from 'viem';
+import type { CheckResultJson, ExecutionJson, PayeeView } from '@/payee/views';
+
+export interface AttestationPlanJson {
+  payer: Address;
+  calls: { to: Address; data: Hex }[];
+  registersSchema: boolean;
+}
 
 /**
  * Presenter actions. The passcode is typed by the presenter and kept in this
@@ -32,12 +39,16 @@ export function usePayeeAdmin() {
   }, []);
 
   const call = useCallback(
-    async <T>(path: string, body?: unknown): Promise<AdminResult<T>> => {
+    async <T>(
+      path: string,
+      body?: unknown,
+      method: 'GET' | 'POST' = 'POST',
+    ): Promise<AdminResult<T>> => {
       try {
         const res = await fetch(path, {
-          method: 'POST',
+          method,
           headers: { 'content-type': 'application/json', 'x-demo-admin-key': passcode },
-          body: JSON.stringify(body ?? {}),
+          ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : { cache: 'no-store' }),
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
         return res.ok
@@ -91,6 +102,25 @@ export function usePayeeAdmin() {
     [call],
   );
 
+  /** The calls the payer's wallet sends to publish a verification onchain (D34). */
+  const attestationPlan = useCallback(
+    (payeeId: string) =>
+      call<AttestationPlanJson>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  /** The server reads the transaction itself and records the stamp only if the chain shows it. */
+  const recordAttestation = useCallback(
+    (payeeId: string, txHash: string) =>
+      call<{ payee: PayeeView }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`, {
+        txHash,
+      }),
+    [call],
+  );
+
   return {
     passcode,
     setPasscode,
@@ -101,5 +131,7 @@ export function usePayeeAdmin() {
     manualReverify,
     checkBatch,
     recordExecution,
+    attestationPlan,
+    recordAttestation,
   };
 }
