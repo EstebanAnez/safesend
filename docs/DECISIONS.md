@@ -648,3 +648,32 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D32. A 48-hour cooling-off period after an address change
+
+**Rule.** When a payee's verified address **replaces** an earlier one (a completed two-key change,
+D26, or a manual re-verification after a lost wallet), payouts to the new address are **HOLD**
+(`ADDRESS_COOLING_OFF`) for 48 hours from the moment it was verified
+(`ADDRESS_CHANGE_COOLING_OFF_SECONDS` in `src/payee/continuity.ts`). After that the row is ALLOW as
+before. A payee's first verification never starts a cooling-off period.
+
+**Why.** Key continuity stops an email from changing an address, but not an attacker who holds the
+payee's real wallet (a stolen or unlocked phone), and not a payer talked into a manual
+re-verification. In both cases every check passes. A waiting period is the standard bank control for
+a newly added or changed payee: it gives the real payee time to notice a change they didn't make
+before money moves. It costs nothing when the change is genuine except a delay.
+
+- **Not releasable.** Unlike the amount HOLD, no approver can release it: a release would be exactly
+  what a social-engineering call asks for. The old address is no longer verified, so it is HOLD
+  too (`ADDRESS_NOT_VERIFIED`); a payee who changes wallets can't be paid for 48 hours.
+- **Lookalikes still BLOCK first.** The engine's BLOCK runs before every HOLD.
+- **Data.** `VerifiedAddress.previousAddress` records the replaced address; `coolingOffEndsAt`
+  derives the end. Stored with the payee, so it survives a restart in Upstash.
+- **On screen.** The payee list shows "New address: cooling off" and "Payable from …"; the payout
+  row explains how the change was made and about how many hours are left.
+- **Evaluation.** Two dev cases (not a holdout): B-21, a stolen-phone change (attack, HOLD), and
+  B-22, a genuine change (legit, HOLD: the cost of the rule).
+
+**Open:** the length (48 hours) is a hypothesis borrowed from bank practice, not measured. A
+notification to the payee's previous contact during the wait (alert on change) would make it much
+stronger; planned separately.

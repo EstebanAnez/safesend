@@ -79,6 +79,7 @@ export async function checkRows(
       payees,
       history,
       config: DEFAULT_RISK_CONFIG,
+      now: params.now,
       ...(input.amountRelease ? { amountRelease: input.amountRelease } : {}),
     });
     const json = toJson(result);

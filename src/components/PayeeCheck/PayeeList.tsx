@@ -26,10 +26,12 @@ export const PayeeList = memo(function PayeeList({
   onChange,
   onLostKey,
 }: Props) {
+  const now = Math.floor(Date.now() / 1000);
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
       {payees.map((p, i) => {
-        const label = statusLabel(p);
+        const label = statusLabel(p, now);
+        const cooling = p.coolingOffUntil !== null && now < p.coolingOffUntil;
         return (
           <Box
             as="li"
@@ -58,6 +60,11 @@ export const PayeeList = memo(function PayeeList({
                   {p.verifiedAt !== null && (
                     <Text as="span" font="label2" color="fgMuted">
                       {formatTime(p.verifiedAt)}
+                    </Text>
+                  )}
+                  {cooling && (
+                    <Text as="span" font="label2" color="fgMuted">
+                      Payable from {formatTime(p.coolingOffUntil)}
                     </Text>
                   )}
                 </HStack>
