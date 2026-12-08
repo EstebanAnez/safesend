@@ -47,7 +47,10 @@ export async function getOrgState(store: PayeeStore, orgId: string): Promise<Org
   const payees = await store.listPayees(orgId);
   // Oldest first; ties keep insertion order (stable sort), so fixtures keep their curated order.
   payees.sort((a, b) => a.createdAt - b.createdAt);
-  return { org: { id: org.id, name: org.name }, payees: payees.map(payeeView) };
+  return {
+    org: { id: org.id, name: org.name, payerAddress: org.payerAddress },
+    payees: payees.map(payeeView),
+  };
 }
 
 const newToken = () => randomBytes(24).toString('base64url');

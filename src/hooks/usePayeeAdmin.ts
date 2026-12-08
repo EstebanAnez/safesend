@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CheckResultJson } from '@/payee/views';
+import type { CheckResultJson, ExecutionJson } from '@/payee/views';
 
 /**
  * Presenter actions. The passcode is typed by the presenter and kept in this
@@ -71,6 +71,12 @@ export function usePayeeAdmin() {
       }),
     [call],
   );
+  /** The server reads the transaction itself and records only what it paid (D31). */
+  const recordExecution = useCallback(
+    (txHash: string, rows: { key: string; name: string; address: string; amount: string }[]) =>
+      call<ExecutionJson>('/api/payee/payouts/executed', { txHash, rows }),
+    [call],
+  );
   const changeLink = useCallback(
     (payeeId: string) =>
       call<{ token: string }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/change-link`),
@@ -94,5 +100,6 @@ export function usePayeeAdmin() {
     changeLink,
     manualReverify,
     checkBatch,
+    recordExecution,
   };
 }

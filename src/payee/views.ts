@@ -18,7 +18,8 @@ export interface PayeeView {
 }
 
 export interface OrgState {
-  org: { id: string; name: string };
+  /** payerAddress: the wallet payouts must be sent from (public). */
+  org: { id: string; name: string; payerAddress: Address };
   payees: PayeeView[];
 }
 
@@ -81,4 +82,18 @@ export interface CheckResultJson {
   verifiedAt: number | null;
   verificationMethod: VerificationMethod | null;
   recoverTo: { payeeId: string; name: string; address: Address } | null;
+}
+
+/** What the server found when it read an executed payout transaction (D31). */
+export interface ExecutionJson {
+  /**
+   * recorded: read and recorded now. already-recorded: this transaction was
+   * recorded before (rows still say what it paid). pending: not mined yet.
+   * reverted: mined but failed, nothing paid. unavailable: the chain could not be read.
+   */
+  status: 'recorded' | 'already-recorded' | 'pending' | 'reverted' | 'unavailable';
+  txHash: string;
+  /** Block explorer page for the transaction. */
+  link: string;
+  rows: { key: string; paid: boolean }[];
 }

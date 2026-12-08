@@ -1,16 +1,19 @@
 'use client';
 
 import { useCallback, useId, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
 import { Button } from '@coinbase/cds-web/buttons';
 import { TextInput } from '@coinbase/cds-web/controls';
 import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
+import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
 import { demoBatchCsv } from '@/fixtures/payeeDemo';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
+import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
 import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
 import { parsePayoutCsv } from '@/payee/csv';
@@ -20,6 +23,15 @@ import { DECISION_TAG } from './decisionTag';
 import { PayoutRowCard } from './PayoutRowCard';
 import type { BatchRow } from './PayoutRowCard';
 import { PresenterBar } from './PresenterBar';
+
+/**
+ * The wallet SDK only runs in the browser and only when there is something to
+ * pay: it stays out of the server bundle and out of this page's first load.
+ */
+const PayWallet = dynamic(() => import('./PayWallet'), {
+  ssr: false,
+  loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
+});
 
 const toRequest = (r: BatchRow, release?: { by: string; why: string }): BatchRowRequest => ({
   key: r.key,
@@ -40,6 +52,10 @@ export function PayoutBatch() {
   const [checking, setChecking] = useState(false);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [nextKey, setNextKey] = useState(1);
+  /** Rows paid onchain in this session, with their explorer link (D31). */
+  const [paid, setPaid] = useState<ReadonlyMap<string, string>>(new Map());
+  const org = usePayeeOrg({ watch: false });
+  const payer = org.state.status === 'success' ? org.state.data.org.payerAddress : null;
 
   const loadCsv = useCallback(
     (text: string) => {
@@ -107,6 +123,7 @@ export function PayoutBatch() {
   const checked = rows.filter((r) => r.result);
   const total = (d: PayoutDecision) => checked.filter((r) => r.result?.decision === d);
   const allowed = total('ALLOW');
+  const payable = allowed.filter((r) => !paid.has(r.key));
 
   return (
     <VStack gap={4}>
@@ -130,6 +147,7 @@ export function PayoutBatch() {
           if (!r.ok) return r.message;
           setRows([]);
           setProblems([]);
+          setPaid(new Map());
           return null;
         }}
       />
@@ -215,15 +233,31 @@ export function PayoutBatch() {
                   last={i === rows.length - 1}
                   onRecover={(r) => void recover(r)}
                   onRelease={(r, by, why) => recheckOne(r, { by, why })}
+                  {...(paid.has(row.key) ? { paidLink: paid.get(row.key) ?? '' } : {})}
                 />
               ))}
             </VStack>
           )}
-          {allowed.length > 0 && (
-            <Text as="p" font="label2" color="fgMuted">
-              Paying the allowed rows on Base Sepolia in one approval comes in the next slice.
-              Nothing is sent from this page yet.
+          {paid.size > 0 && (
+            <Text as="p" font="label2" role="status">
+              {paid.size} row{paid.size === 1 ? '' : 's'} paid onchain in this session. The audit
+              log has each transaction.
             </Text>
+          )}
+          {payable.length > 0 && payer && (
+            <PayWallet
+              rows={payable}
+              payer={payer}
+              checkBatch={admin.checkBatch}
+              recordExecution={admin.recordExecution}
+              onPaid={(done) =>
+                setPaid((prev) => {
+                  const next = new Map(prev);
+                  for (const p of done) next.set(p.key, p.link);
+                  return next;
+                })
+              }
+            />
           )}
         </VStack>
       </Grid>

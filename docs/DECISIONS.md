@@ -598,3 +598,46 @@ against the page it cites on 2026-12-07. What changed:
 - **Docs:** the business PRD replaces `docs/PRD.md` (Carla as payer, Daniela as payee); the consumer
   PRD moves to `docs/PRD-consumer.md`. The README and home page lead with Payee Check and present the
   consumer demo as the engine.
+
+## D31. Paying the allowed rows, shared storage, and a polling cap (S13)
+
+**Execution.** `/business/payouts` pays the rows that are ALLOW, and only those, from the org's payer
+wallet (a Base Account) in one approval.
+
+- **Order, and nothing sent on a failure before the approval** (`src/payee/payFlow.ts`, pure, with
+  the wallet and chain injected): check every row again on the server → the connected wallet must
+  be the configured payer → the wallet must hold enough testnet USDC → one EIP-5792
+  `wallet_sendCalls` with one canonical-USDC `transfer` per row → wait until mined → record.
+- **Re-verify before signing.** Any row that is no longer ALLOW, or whose address or amount changed
+  since review, aborts the whole batch (`reverifyBeforeSigning`). A partial batch would pay a set
+  the payer didn't review.
+- **Wallets without EIP-5792** fall back to one transaction per row (viem `experimental_fallback`);
+  each transaction is recorded, and a row counts as paid if any of them paid it.
+- **The server believes the chain, not the browser.** `POST /api/payee/payouts/executed`
+  (passcode) takes a transaction hash and the rows; the server reads the receipt itself and counts a
+  row as paid only if the receipt has a canonical-USDC `Transfer` **from the payer** to that address
+  for exactly that amount, each log paying at most one row (`matchTransfers`). A reverted, pending
+  or unreadable transaction records nothing. Each transaction is recorded once (`claimTransaction`,
+  SET NX in Redis), and claims survive a demo reset. Paid rows go to the audit log with the
+  transaction and an explorer link, and to the per-payee history the amount rule reads (D25).
+- **Known limit:** if the server crashed between claiming a transaction and recording its rows,
+  those rows would not be recorded; the audit log and explorer remain the reference. Acceptable
+  for a testnet demo; a production version would record and claim in one transaction.
+- **The payer wallet** is `DEMO_PAYER_ADDRESS` (server-side, public); without it the fixture's
+  synthetic placeholder is used, so nothing can be paid from an arbitrary wallet. The wallet SDK
+  loads only when there is something to pay.
+
+**Storage.** Upstash Redis (`src/server/store/upstash.ts`) only when `VERCEL_ENV` is `production`
+and both `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set; memory everywhere else, including
+previews (so a preview can never write to production data). Both stores pass one contract test
+suite (`contract.test.ts`): seeding, replay protection, a concurrent race with exactly one winner,
+audit order, reset, transaction claims. Values are JSON strings with automatic deserialization off,
+so the in-memory fake behaves like the real client. A dashboard poll costs 2 commands; the audit
+log keeps the newest 5,000 entries.
+
+**Polling cap.** The dashboard polls every 1.5 s only while visible and waiting, and now stops after
+10 minutes with "Check again" (`MAX_WATCH_MS`). At 2 commands a poll that is at most 800 commands
+per forgotten tab, against the free tier's 500K a month.
+
+**Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
+signing test on a real phone.

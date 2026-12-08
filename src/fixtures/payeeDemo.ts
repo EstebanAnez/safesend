@@ -60,7 +60,8 @@ export const DEMO_SEED = {
   payouts: DEMO_PAYOUT_HISTORY,
 } as const;
 
-const verifiedAddress = (id: string): Address => {
+/** A seeded payee's verified address (tests and the sample batch). */
+export const verifiedAddress = (id: string): Address => {
   const p = DEMO_PAYEES.find((x) => x.id === id);
   if (!p?.verified) throw new Error(`fixture payee ${id} is not verified`);
   return p.verified.address;
