@@ -1,251 +1,149 @@
-# SafeSend PRD
+# SafeSend Payee Check: PRD
 
-> **Status:** testnet prototype (Base Sepolia). Demo mode is complete; live mode is next (S6).
-> Nothing in this document has been measured with real users. The success metrics describe what a
-> real launch would track.
+> **Status:** testnet prototype (Base Sepolia). Payees, verification, address changes, the payout
+> check, the API and the audit log work in the demo; paying the allowed rows is next (S13). Nothing
+> here has been measured with real customers. The consumer send flow that came first is documented
+> in `docs/PRD-consumer.md`.
 
 ## Summary
 
-SafeSend helps people detect lookalike recipients before they send USDC, by tracking where every
-address in their history came from and making a clear decision at send time: **ALLOW**, **WARN**
-with a proportional confirmation, or **BLOCK** with a one-click recovery and no override.
+SafeSend Payee Check is **Confirmation of Payee for stablecoin payouts**. A business invites each
+payee to prove, with a free signature, that they control their wallet. Every payout row is then
+checked before anything is sent: **ALLOW** (verified payee, exact verified address), **HOLD** (a
+person must resolve it first) or **BLOCK** (a lookalike of a verified payee or an invalid
+destination; no override). A verified address only changes when the old wallet approves and the new
+wallet signs too. An email can say "we changed our wallet"; it can't produce that signature.
 
 ## Problem
 
-**Address poisoning** turns a reasonable habit into a loss. People copy a recipient from their own
-transaction history and check the first and last few characters. Attackers generate addresses
-whose ends match someone the victim pays, and plant them in the victim's history with:
-
-- a **dust** transfer from the lookalike,
-- a **zero-value** transfer that looks as if the victim paid the lookalike,
-- or a **counterfeit token** named "USDC".
-
-The transfer is irreversible. The attack is described in Tsuchiya et al., "Blockchain Address
-Poisoning" ([arXiv 2501.16681](https://arxiv.org/abs/2501.16681)), and in Scam Sniffer's reporting
-([via Cointelegraph, Feb 2026](https://cointelegraph.com/news/over-62m-lost-address-poisoning-since-december-scam-sniffer));
-SafeSend's threat cases are written from those descriptions. SafeSend is a prototype of one
-mitigation and makes no claim about reducing real-world losses.
-
-**Why existing protections fall short:**
-
-- **Truncated addresses** (`0x7A3f…e4d2`) show exactly the characters attackers match.
-- **"Is this address new?"** checks pass, because the lookalike is in history.
-- **Generic warnings** on every new recipient train people to click through.
+- **Stablecoin payouts are irreversible,** and the providers put the check on the business: "verify
+  the wallet address and blockchain network with the recipient" (Stripe), "Always verify the
+  recipient wallet address and network before initiating a transfer" (Airwallex). Sources and quotes
+  in `docs/MARKET.md` and `docs/BUSINESS.md`.
+- **Finance teams paste addresses** from spreadsheets, invoices and emails. A changed address in an
+  email looks the same as a real change.
+- **Address poisoning targets copied addresses.** Carnegie Mellon researchers measured about 270
+  million poisoning attacks against 17 million victims on Ethereum and BSC, with at least $83.8
+  million lost ([arXiv 2501.16681](https://arxiv.org/abs/2501.16681)).
+- **Hypothesis:** the "we changed our bank details" fraud that costs businesses billions on bank
+  payments will move to wallet addresses as businesses pay in stablecoins. The FBI's 2025 numbers
+  cover business email compromise overall, not this variant yet (`docs/BUSINESS.md`).
 
 ## Why now
 
-- **Bolivia is shifting to dollar stablecoins.** During the dollar shortage, people are moving
-  savings into USDC and similar tokens and sending them to family. Many of them are first-time
-  users, the people address poisoning works best on.
+- **Bolivia is shifting to dollar stablecoins.** During the dollar shortage, people are moving savings
+  into USDC and getting paid in it, including contractors paid by US companies. Many are first-time
+  users.
 - **Stablecoins and payments are a 2026 priority for Coinbase.** Brian Armstrong listed "scaling
   stablecoins and payments" as one of the company's three priorities for 2026
   ([Yahoo Finance, January 2026](https://finance.yahoo.com/news/coinbase-plans-one-exchange-crypto-150515140.html)).
-  As more everyday payments move onto stablecoins, the send screen is where a payment product earns
-  or loses trust.
+- **B2B is the growing use.** A survey by Artemis with Castle Island and Dragonfly estimated B2B
+  stablecoin payments at a $36 billion annual run rate in early 2025
+  ([The Block](https://www.theblock.co/post/356231/b2b-stablecoin-payments-surge-to-36-billion-annual-pace-survey-finds)).
 
-## Persona
+## Personas
 
-**Daniela, 52, Santa Cruz, Bolivia.** During the dollar shortage she started holding USDC. Her son
-Mateo sends her USDC from Kansas. She sends some to her sister Lucía, pays rent, and takes part in a
-pasanaku with friends. She is careful but not technical: she copies addresses from her wallet
-history because it's easier than finding the original message.
+**Carla, AP lead at a 40-person US importer, paying 25 suppliers in USDC.** She runs a payout batch
+twice a month from a spreadsheet. Suppliers send invoices by email, sometimes with "new banking
+details". She answers to a controller who wants evidence that each payment went to the right
+supplier. She is not a crypto expert and has no time to check 42-character addresses by hand.
 
-**What she needs:** to keep her habit without losing money to it; to understand _why_ when
-something is stopped; and to not be nagged when she pays people she always pays.
+**Daniela, a contractor in Santa Cruz, Bolivia, who gets paid.** She designs for a US client and is
+paid in USDC to a Coinbase smart wallet on her phone. She wants to be paid on time without
+paperwork, and she does not want a scammer's "new wallet" email to redirect her pay.
 
 ## Goals and non-goals
 
 **Goals**
 
-1. Catch lookalike recipients at send time, with the strongest response when there is evidence of
-   planting.
-2. Keep friction proportional: none for trusted recipients, light for small first sends, strong
-   only when there is a real signal.
-3. Explain every decision in plain language, with the evidence (a character comparison) visible
-   within two seconds.
-4. Always offer the safe path: the real contact, one click away.
-5. Be usable by everyone: keyboard-only, screen readers, phone widths, dark mode, reduced motion.
+1. Prove payee wallet control once, with a free signature on the payee's phone (smart wallets
+   included).
+2. Make an address change impossible to complete by email alone: both the old and the new wallet
+   sign.
+3. Give every payout row one clear decision with plain-language reasons, before anything is sent.
+4. Block lookalikes of verified payees with the character comparison and a one-click recovery.
+5. Leave evidence: an append-only audit log a controller can export.
+6. Work in front of any payout tool via one API call.
 
-**Non-goals**
-
-- **Preventing all address poisoning.** SafeSend reduces one path to loss (copying from history).
-  It blocks lookalikes of people the user knows (D23), but it cannot catch an attacker's address
-  that resembles no one, sent from a compromised chat.
-- **Overrides.** There is no "send anyway" on a BLOCK, anywhere (D16).
-- **Hiding history.** Planted entries are collapsed and explained, not deleted. The user can still
-  see everything.
-- **Mainnet, custody or real funds.** Testnet only.
-- **Detecting other scams** (phishing approvals, fake airdrops, social engineering for payment).
-- **Cross-device sync of contacts** (open question; session-only in the demo).
+**Non-goals:** mainnet writes or real money, custody, real user accounts or authentication (one
+demo organization, labelled), KYC, our own smart contract, other chains. Not a replacement for
+sanctions screening.
 
 ## User journeys
 
-1. **Pay a trusted person.** Daniela picks Lucía from contacts, types 50, reviews: "Ready to send".
-   No confirmation needed.
-2. **Copy a planted lookalike from history.** She opens the hidden entry and uses its address.
-   SafeSend blocks the send, shows "Same start and end. Different middle." with the characters
-   that differ, and offers "Send to Lucía (sister) instead". One click, and she is back on the
-   ALLOW path.
-3. **Pay someone new.** A first payment of 200 USDC gets a middle-character WARN (type 4 characters
-   from random middle positions, checked against what the person sent her) and a nudge to send 1
-   USDC as a test first. After a test send, SafeSend tells her not to copy the address from
-   history for the rest.
-4. **Pay a new member of her pasanaku.** She adds the group once, carefully. Monthly payments to
-   members are then ordinary contact payments.
-5. **"This really is a different person."** From a BLOCK, she can add them as a contact only by
-   entering the full address herself, twice for a lookalike, and confirming she checked it by
-   phone. The blocked send never resumes.
+1. **Verify a new supplier.** Carla adds "Textiles Sucre SRL" and sends the link (or shows the QR
+   code). The supplier opens it on a phone, connects a wallet and signs. The row turns Verified on
+   Carla's screen.
+2. **Run the batch.** Carla uploads the CSV. Most rows are Allow. A lookalike is Block with the
+   comparison and "Pay Textiles Sucre SRL at their verified address instead". An emailed "new
+   wallet" is Hold: "This isn't the address Café Yungas verified. An email can't change this. Ask
+   Café Yungas to approve the change from their verified wallet."
+3. **A real address change.** Daniela gets a new wallet. Carla sends a change link; Daniela approves
+   from her current wallet, then verifies the new one. Payouts move only after both signatures.
+4. **Lost wallet.** Daniela's phone is gone. Carla calls her on the number on file and re-verifies
+   manually, with a note. The payee shows "Verified manually (weaker)", and it's logged.
+5. **An unusual amount.** A supplier asks for 10× the usual amount. It's held; Carla's controller
+   releases it with a note, which is logged.
+6. **A payout platform integrates.** It calls `POST /api/v1/check` before each send and only sends on
+   ALLOW.
 
 ## Requirements
 
-### Functional
+Priority: **P0** in the demo now; **P1** next (execution, storage, the stage demo); **P2** later.
 
-Priority: **P0** shipped in the demo; **P1** live mode and persistence (S6); **P2** later.
+| ID  | Priority | Requirement                                                                                                                                                                                                | Where                                             |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| B1  | P0       | Payee verification by EIP-712 signature, including ERC-1271 and ERC-6492 smart wallets; one-time links with nonce and expiry                                                                               | D25, D26, `src/payee/`, `src/server/signature.ts` |
+| B2  | P0       | Address change needs the current verified key, then the new key; a manual path for lost keys, marked weaker                                                                                                | D26, D28                                          |
+| B3  | P0       | Payout check per row: ALLOW / HOLD / BLOCK with reasons; BLOCK reuses the lookalike engine with verified payees as anchors; per-payee amount rule; only an amount HOLD can be released, with a logged note | D25, D29, `src/payee/payout.ts`                   |
+| B4  | P0       | CSV upload, manual rows, problems by line                                                                                                                                                                  | D29                                               |
+| B5  | P0       | `POST /api/v1/check`, read-only, documented at `/business/api`                                                                                                                                             | D29                                               |
+| B6  | P0       | Append-only audit log with engine version, CSV export (injection-safe)                                                                                                                                     | D29                                               |
+| B7  | P0       | Accessibility: keyboard-only, screen-reader announcements, axe on every page, phone widths                                                                                                                 | D19 and the e2e suite                             |
+| B8  | P1       | Pay every ALLOW row from the payer's smart wallet in one approval (EIP-5792), re-verified before signing, with per-row status                                                                              | S13                                               |
+| B9  | P1       | Shared storage (Upstash Redis) so a phone and a projector see the same state                                                                                                                               | S13 pause                                         |
+| B10 | P1       | The stage demo: presenter route, live attack, rehearsal mode                                                                                                                                               | S15, S16                                          |
+| B11 | P1       | WalletConnect for any mobile wallet                                                                                                                                                                        | After Base Account works                          |
+| B12 | P2       | Read-only threat feed of suspected poisoning on Base mainnet                                                                                                                                               | S18                                               |
+| B13 | P2       | Portable verifications as onchain attestations (EAS)                                                                                                                                                       | S19                                               |
 
-| ID  | Priority | Requirement                                                                                                                                                                 | Where                              |
-| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| F1  | P0       | Classify every history entry by provenance and signer (including ERC-4337 bundles via the canonical EntryPoints)                                                            | `src/risk/signer.ts`, `history.ts` |
-| F2  | P0       | Maintain a trust set (the only path to ALLOW) and a wider protected set (what lookalikes are compared against)                                                              | `src/risk/anchors.ts` (D14)        |
-| F3  | P0       | BLOCK structural errors and every lookalike of a protected address, with no override                                                                                        | `src/risk/evaluate.ts` (D23)       |
-| F4  | P0       | WARN with a proportional confirmation; never ask for the first or last characters                                                                                           | `src/risk/confirmation.ts` (D8)    |
-| F5  | P0       | Flag unusual amounts against a per-recipient baseline, with a global fallback                                                                                               | D11                                |
-| F6  | P0       | Re-verify on the final values immediately before any signature                                                                                                              | `src/risk/reverify.ts`             |
-| F7  | P0       | Collapse and explain planted history entries                                                                                                                                | `HistoryList`                      |
-| F8  | P0       | Add contacts and groups deliberately: full address entered, never prefilled; re-entry and out-of-band confirmation for lookalikes; group members checked against each other | `src/risk/contacts.ts` (D16, D18)  |
-| F9  | P0       | Show history loading, empty and error states; explain what an error means for checks; offer retry                                                                           | D21                                |
-| F10 | P1       | Connect a Coinbase Smart Wallet and send real testnet USDC, re-verified before the signature                                                                                | S6                                 |
-| F11 | P1       | Read real history (Blockscout, RPC fallback) and label its coverage honestly (complete, partial, which tokens)                                                              | S6, `src/providers/history`        |
-| F12 | P1       | Persist contacts and groups across sessions                                                                                                                                 | S6 (open question below)           |
-| F13 | P1       | A Content-Security-Policy before real wallet connections                                                                                                                    | D22                                |
-| F14 | P2       | Keep the protected set available when history is down (closes V2-C10)                                                                                                       | Open question below                |
-| F15 | P2       | Group lifecycle: remove rotated members; shareable groups with their own threat model                                                                                       | Pasanaku section                   |
+**Non-functional:** testnet only; secrets server-side (`DEMO_ADMIN_KEY`, `BASE_SEPOLIA_RPC_URL`);
+rate limits that survive a room of phones on one Wi-Fi (D27); every number in docs cited or labelled
+as a hypothesis.
 
-### Non-functional
-
-- **Accessibility:** target WCAG 2.2 AA. The full journey works with the keyboard alone; focus
-  moves to each new panel; decisions are announced; color is never the only signal; reduced motion
-  is respected (D19). Checked by e2e tests with axe; no manual screen-reader pass yet.
-- **Honesty:** every simulated action is labeled as simulated; every number in the evaluation is
-  labeled synthetic, with intervals.
-- **Purity and testability:** the risk engine is a pure function, lint-enforced (D6).
-- **Performance:** a mobile Lighthouse target of 90. Not yet reliably met (D20).
-
-## Success metrics (for a real launch; not measured in this prototype)
+## Success metrics (for a pilot; not measured)
 
 **Primary**
 
-- **Lookalike interception rate:** among sends to addresses later confirmed as poisoning (from
-  reports and on-chain labeling), the share that SafeSend BLOCKed or gave strong friction. Report
-  separately for BLOCK and for strong friction, and by planting technique.
-- **Recovery rate:** after a BLOCK, the share of sessions that complete a send to the suggested
-  contact within 10 minutes. This measures whether blocking redirects users or just frustrates
-  them.
+- **Verified-payee coverage:** the share of payout volume going to verified payees.
+- **Interceptions:** HOLDs and BLOCKs later confirmed as fraud or error, by reason.
 
-**Counter-metrics (friction)**
+**Counter-metrics**
 
-- **Strong-friction rate on legitimate sends:** the share of sends to non-poisoning recipients that
-  got a middle-character WARN. Track per user, because warning fatigue concentrates in heavy users.
-- **Challenge abandonment:** the share of middle-character WARNs that end without a send. Too high
-  means the friction blocks legitimate payments; too low may mean users treat it as a formality.
-- **False BLOCK reports:** "This is a different person" flows started, and support contacts about
-  blocked sends.
+- **False holds:** HOLDs that turn out to be legitimate, and the time to resolve them.
+- **Payee verification completion and time:** links sent vs. signed.
+- **Release rate:** amount HOLDs released (too high means the rule is noise).
 
-**Guardrails**
+**Guardrail:** no increase in late payments to suppliers attributable to Payee Check.
 
-- No increase in successful lookalike sends among users who created contacts or groups (deliberate
-  adds must not become a bypass).
-- Send completion time for trusted recipients does not increase.
+## Pilot design (for a real launch)
 
-## Experiment design (for a real launch)
-
-- **Unit:** user, not send, because the treatment changes habits.
-- **Arms:** every arm applies every BLOCK (lookalikes and structural errors) with recovery (see Ethics).
-  - (A) control: every other decision runs in shadow mode.
-  - (B) WARNs shown, all as a checkbox.
-  - (C) full SafeSend: middle-character confirmations where the policy asks for them.
-- **Why three arms:** B against A measures whether showing lower-confidence signals changes what
-  people send, at little cost. C against B isolates the cost and benefit of the strong
-  confirmation, which is where warning fatigue lives.
-- **Ethics:** no arm withholds a BLOCK from a user who is being attacked. BLOCKs
-  apply in every arm. In arm A, every other decision runs in **shadow mode**: SafeSend decides and
-  logs, but does not intervene. The experiment measures everything below BLOCK.
-- **Duration and power:** poisoning sends are rare events, so interception is estimated from
-  shadow decisions over all users, not only the experiment. The friction counter-metrics drive the
-  sample size.
+- One payout or payroll platform serving Latin American contractors, in shadow mode first: decisions
+  are logged but don't stop payouts, to measure false holds before enforcing.
+- Then enforce BLOCK and the address-change HOLD, keeping the amount rule in shadow mode until its
+  false-hold rate is known.
 
 ## Risks
 
-| Risk                                                               | Mitigation                                                                                        |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| Attackers adapt: match fewer end characters, or more in the middle | The shipped rule requires only 6 matched characters in total, at least 2 on each end (D15)        |
-| Lookalike delivered outside history (a chat), with no planting     | BLOCK, like any lookalike of a protected address (D23). The genuine case goes through add-contact |
-| History provider incomplete or down                                | Coverage labels (S6); any lookalike is BLOCKed while history can't be read; known gap V2-C10      |
-| Warning fatigue erodes the WARN                                    | Proportional confirmations (D8), group contacts (D18), friction counter-metrics                   |
-| Users treat "This is a different person" as an override            | It never resumes the send, requires re-entry, and stricter confirmation for lookalikes (D16)      |
-| The evaluation overfits the builder's own cases                    | Frozen holdouts with hashes; independent cases; holdout v3 required for new claims (EVAL.md)      |
-
-## Pasanaku: recurring payments to new people
-
-**Context.** A pasanaku is a rotating savings group common in Bolivia. Each member contributes every
-month, and each month one member receives the pot. With USDC, Daniela sends 50 USDC to a
-different member each month, often someone she has never paid before. The addresses are shared in
-the group's chat.
-
-**Problem.** SafeSend treats a first send to a new address above 25 USDC as risky. It asks for the
-strongest confirmation: typing 4 characters from the middle of the address. For a pasanaku that
-means the hardest friction every single month, for a payment that is entirely normal. Friction that
-fires on routine behavior trains people to click through it, and that is exactly when it fails
-against a real attack.
-
-**Options considered.**
-
-| Option                           | Effect on pasanaku            | Effect on everyone else                | Decision         |
-| -------------------------------- | ----------------------------- | -------------------------------------- | ---------------- |
-| Raise the first-send threshold   | Less friction                 | Weaker protection for every first send | Rejected         |
-| Skip checks for "small" amounts  | Less friction                 | Attackers adapt: many small thefts     | Rejected         |
-| **Group contacts** ("Add group") | One careful setup, then ALLOW | None: rules for strangers unchanged    | **Chosen** (D18) |
-
-**Requirements.**
-
-1. The user can create a named group (for example "Pasanaku Mayo") and add several members in one
-   flow.
-2. Every member is added with the same rules as a single contact: the full address is entered,
-   never picked from history, and the user explicitly confirms they got it from the member.
-3. A member whose address looks like someone already protected, **or like another member of the
-   same group**, needs the address typed twice and a confirmation that it was checked through
-   another channel, like a phone call.
-4. The same address can't be added twice.
-5. After saving, members are ordinary contacts with a group label. Paying them is a contact payment
-   (ALLOW, unless another signal such as an unusual amount applies).
-6. Grouping never grants extra trust and never relaxes BLOCK.
-
-**Success metrics (for a real launch; not measured in this prototype).**
-
-- **Repeat-confirmation rate for group members:** the share of monthly group payments that still
-  hit a middle-character WARN. Target: near zero after setup.
-- **Group setup completion rate and time to complete:** the setup is deliberately careful, so watch
-  for abandonment.
-- **Lookalike interception for group members:** lookalikes of group members should still BLOCK
-  when planted.
-- **Guardrail:** no increase in successful lookalike sends among users who created groups.
-
-**Open questions.** Group membership changes every round (members rotate or leave): should SafeSend
-suggest removing old members? Should a group be shareable, for example as a signed list from the
-organizer? Sharing it would add a new trust channel, which needs its own threat model.
+See `docs/BUSINESS.md` (incumbents, payee participation, social engineering) and `docs/MARKET.md`
+(where SafeSend is weaker).
 
 ## Open questions
 
-- **Persistence of contacts and groups.** The demo keeps them for the session only. Live mode
-  needs a decision (local storage on the device, or something that syncs), with its own threat
-  model. To decide in S6.
-- **Group lifecycle.** See the pasanaku section: removing rotated members, shareable groups.
-- **Pasted lookalikes with no planting (V2-C05). Decided: BLOCK (D23).** Any lookalike of a
-  protected address is blocked, which catches "my address changed" messages. The cost is that a
-  genuine coincidence (about 1 in 290,000 first sends at 20 protected addresses) must be added as a
-  contact first. Open: measure that cost, and whether users complete the add-contact path, on
-  holdout v3 and, in a real launch, with the "This is a different person" counter-metric.
-- **History unavailable (V2-C10).** Past recipients come from history, so they can't be protected
-  during an outage. Caching the protected set on the device would close this, at the cost of
-  storing it.
-- **Performance target.** Lighthouse mobile performance is not reliably at 90 on the development
-  laptop (D20). Re-measure with PageSpeed Insights on the deployed demo.
+- **Storage and persistence** for real organizations (Upstash in the demo).
+- **Payee identity:** a signature proves control of a wallet, not who the person is. Should a
+  verification also bind to an email or phone the payer already has?
+- **Shared verification across payers** (a payee verified once, reused by the next payer): the
+  network effect in `docs/BUSINESS.md`, with its own consent and threat model. EAS attestations (P2)
+  are one way.
+- **Holdout v3** for any claim about the lookalike rule's performance (`docs/EVAL.md`).

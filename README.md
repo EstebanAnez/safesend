@@ -1,37 +1,70 @@
-# SafeSend
+# SafeSend Payee Check
 
-SafeSend helps people detect lookalike recipients before they send USDC, by tracking where every
-address in their history came from and making a clear decision at send time.
+**Confirmation of Payee for stablecoin payouts.** A business invites each payee to prove, with a free
+signature, that they control their wallet. Then every payout row is checked before anything is
+sent: **Allow**, **Hold** or **Block**, with the reason.
 
-> **Testnet prototype.** Base Sepolia only. No real money. The demo runs on synthetic data, and
-> every send in it is simulated: nothing is signed or broadcast.
+An email can say "we changed our wallet", but it can't produce a signature from the vendor's
+previously verified address. SafeSend requires that signature for any address change.
 
-**Live demo:** [safesend-one.vercel.app](https://safesend-one.vercel.app) (start at
-[/demo](https://safesend-one.vercel.app/demo)). Or run it locally in two commands (below).
+> **Testnet prototype.** Base Sepolia only, one fictional demo organization, synthetic data. Nothing
+> on the live site moves real money. Paying the allowed rows is the next slice.
 
-![Dust poisoning: the planted entry is hidden, sending to it is blocked with a character comparison, and one click recovers to the real contact](docs/screenshots/demo.gif)
+**Live:** [safesend-one.vercel.app/business](https://safesend-one.vercel.app/business) (Payee
+Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it builds on).
+
+![Payout check: three rows allowed, four held, and a lookalike of a verified supplier blocked with a character comparison and a one-click recovery](docs/screenshots/s12-payout-check.png)
 
 ## The problem
 
-**Address poisoning** exploits a habit: people copy a recipient from their own wallet history and
-check only the first and last few characters. An attacker generates an address whose ends match
-someone you pay, then plants it in your history:
-
-- a **dust** transfer (0.001 USDC from the lookalike),
-- a **zero-value** transfer that makes it look as if _you_ paid the lookalike,
-- or a **counterfeit token** that only claims to be USDC.
-
-Next time you copy "your sister" from history, you copy the attacker. Attackers also skip
-history entirely and send a "my address changed" message with a lookalike.
-
-**Scale:**
-
-- Researchers at Carnegie Mellon measured about **270 million** poisoning attempts targeting **17
-  million** victims, with at least **$83.8 million** lost (Tsuchiya et al., "Blockchain Address
-  Poisoning", [arXiv 2501.16681](https://arxiv.org/abs/2501.16681)).
-- Scam Sniffer reported **$50 million** lost in December 2025 and **$12.25 million** in January
-  2026 by people who copied an address from their history
+- **Stablecoin payouts are irreversible, and the check is on the business.** Stripe's docs: "verify
+  the wallet address and blockchain network with the recipient." Airwallex: "Always verify the
+  recipient wallet address and network before initiating a transfer," because a wrong address means
+  "the irreversible loss of funds." Sources in [docs/MARKET.md](docs/MARKET.md).
+- **Finance teams paste addresses** from spreadsheets, invoices and emails, so a "we updated our
+  wallet" email looks like a real change.
+- **Lookalike addresses are a measured, large-scale attack.** Researchers at Carnegie Mellon counted
+  about **270 million** address-poisoning attacks targeting **17 million** victims on Ethereum and
+  BSC, with at least **$83.8 million** lost (Tsuchiya et al., "Blockchain Address Poisoning",
+  [arXiv 2501.16681](https://arxiv.org/abs/2501.16681)). Single victims lost **$50 million**
+  (December 2025) and **$12.2 million** (January 2026), the latter by copying the wrong address from
+  their transaction history, per Scam Sniffer
   ([via Cointelegraph, February 2026](https://cointelegraph.com/news/over-62m-lost-address-poisoning-since-december-scam-sniffer)).
+- **Hypothesis:** the "we changed our bank details" fraud behind business email compromise (about
+  $3 billion in 2025 losses per the FBI) will move to wallet addresses as businesses pay in
+  stablecoins. That variant isn't measured yet ([docs/BUSINESS.md](docs/BUSINESS.md)).
+
+## What Payee Check does
+
+1. **Verify each payee once.** A link or QR code; the payee connects a wallet on their phone and signs
+   a free EIP-712 message, with no transaction. Smart wallets work too, including a Coinbase smart
+   wallet created minutes earlier and never deployed (ERC-6492). A name never makes an address
+   trusted on its own.
+2. **Change an address only with both keys.** The verified wallet approves the new address, then the
+   new wallet verifies. A lost wallet has a manual path that needs who confirmed it and how, and it's
+   shown as weaker.
+3. **Check every payout row,** from a CSV or typed in:
+
+| Decision  | When                                                                                                                  | Can it be released?                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Allow** | A verified payee at the exact address they verified                                                                   | n/a                                                    |
+| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); an unusual amount | Only the amount, by an approver with a logged note     |
+| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                          | **Never.** One click pays the verified address instead |
+
+4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
+   ([/business/api](https://safesend-one.vercel.app/business/api)).
+5. **An audit log** of every verification, change, decision (with the engine version) and release,
+   exportable as CSV.
+
+## How it compares
+
+Wallets (MetaMask, Trust Wallet) and security vendors (Blockaid, Web3 Antivirus) detect lookalikes.
+WalletConnect already verifies wallet ownership with a signature and keeps an audit record. Stripe
+protects wallet changes with identity checks inside Stripe. What none of the pages we read describe
+is **requiring the previously verified key for an address change**, or **lookalike checks against a
+payer's own verified payees**. That's SafeSend's contribution, and it's also where SafeSend is weaker
+(no network-wide threat data, a prototype, one chain). The full table with sources:
+[docs/MARKET.md](docs/MARKET.md). The business case: [docs/BUSINESS.md](docs/BUSINESS.md).
 
 ## Why I built this
 
@@ -41,18 +74,16 @@ new to crypto and send money to family every month, which makes them prime targe
 that exploits copying an address from history. SafeSend is my attempt at the send screen I'd want
 my own family to use. [linkedin.com/in/esteban-anez](https://www.linkedin.com/in/esteban-anez)
 
-## How it relates to what exists
+## The engine: the consumer demo
 
-Coinbase already offers an address book and address allowlisting. Those help when people use
-them. SafeSend's contribution is for the moment they don't:
+Payee Check is built on SafeSend's first product, a consumer send screen that detects lookalike
+recipients by tracking where every address in a person's history came from. Its lookalike rule and
+BLOCK policy now run inside every payout check. The consumer demo stays live at
+[/demo](https://safesend-one.vercel.app/demo).
 
-- **Provenance for every history entry:** how each address got there (a payment you signed, a
-  verified inbound payment, or dust, zero-value and counterfeit planting).
-- **An explainable decision at send time:** ALLOW, WARN or BLOCK, with the reason and a
-  character comparison readable in two seconds.
-- **Recovery UX:** a blocked send is one click away from the real contact, with no override.
+![Dust poisoning: the planted entry is hidden, sending to it is blocked with a character comparison, and one click recovers to the real contact](docs/screenshots/demo.gif)
 
-## What SafeSend does
+### What the engine does
 
 1. **Tracks provenance.** Every address in history is labeled by how it got there: a transfer the
    user signed (including through a Coinbase Smart Wallet, D5), a verified inbound payment, or a
@@ -73,7 +104,18 @@ exactly what a lookalike is built to match (D8). If a lookalike really is a diff
 only path is to add them as a contact: the full address entered twice and confirmed by phone
 (D16). The blocked send never resumes.
 
-## Try the scenarios
+### Next to a wallet's own tools
+
+Coinbase already offers an address book and address allowlisting. Those help when people use
+them. SafeSend's contribution is for the moment they don't:
+
+- **Provenance for every history entry:** how each address got there (a payment you signed, a
+  verified inbound payment, or dust, zero-value and counterfeit planting).
+- **An explainable decision at send time:** ALLOW, WARN or BLOCK, with the reason and a
+  character comparison readable in two seconds.
+- **Recovery UX:** a blocked send is one click away from the real contact, with no override.
+
+### Try the scenarios
 
 `/demo` lists eight scenarios from the point of view of Daniela, who lives in Santa Cruz,
 Bolivia, receives USDC from her son in Kansas and sends some to her sister.
@@ -91,7 +133,7 @@ Bolivia, receives USDC from her son in Kansas and sends some to her sister.
 
 Each scenario page also has a demo control to simulate a slow, failing or empty history source.
 
-## How well does it work?
+### How well does the engine work?
 
 **All numbers are synthetic.** They describe how the rules behave on hand-written cases, not fraud
 prevented or money saved. Details, every case and every caveat: [docs/EVAL.md](docs/EVAL.md).
@@ -117,15 +159,17 @@ Current policy (every lookalike is a BLOCK, D23), **post-hoc** on both holdouts:
 
 ## Quality
 
-- **Accessibility:** the full journey is tested with the keyboard alone (e2e). Focus moves to each
-  new panel, decisions are announced to screen readers with their reasons, motion follows
-  `prefers-reduced-motion`, and axe runs in light and dark mode on desktop and phone widths (D19).
-  Color is never the only signal: the address comparison uses shape too (D17).
-- **Architecture rules are lint-enforced** (D6): the risk engine in `src/risk/` is pure (no React,
-  no network), components never touch the network, and there is no `any`.
-- **Tests:** 196 unit and component tests (Vitest, rendering real CDS), 62 e2e tests (Playwright
+- **Accessibility:** the full consumer journey is tested with the keyboard alone, and every Payee
+  Check page passes axe (WCAG 2.2 AA) on desktop and phone widths. Focus moves to each new panel,
+  decisions and verifications are announced to screen readers, and motion follows
+  `prefers-reduced-motion` (D19).
+- **Architecture rules are lint-enforced:** the risk engine (`src/risk/`) and the Payee Check policy
+  (`src/payee/`) are pure, the server layer (`src/server/`, which holds secrets) is reachable only
+  from API routes, components never touch the network, and there is no `any`.
+- **Tests:** 249 unit and component tests (Vitest, rendering real CDS), 86 e2e tests (Playwright
   with axe, desktop and Pixel 7), and an eval regression check in CI.
-- **Performance:** see D20 for Lighthouse results and what is still open (Total Blocking Time).
+- **Security:** payer actions need a server-side presenter passcode; vendor routes are rate-limited
+  per IP and per link; one-time links with nonces; the audit CSV neutralises spreadsheet formulas.
 
 ## Run it
 
@@ -133,36 +177,41 @@ Requires Node 22+.
 
 ```sh
 npm ci
-npm run dev          # http://localhost:3000, then open /demo
+npm run dev          # http://localhost:3000, then open /business or /demo
 ```
 
-| Script                              | What it does                                                    |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `npm run ci`                        | Format check, lint, typecheck, unit tests, eval regression      |
-| `npm run build && npm run test:e2e` | Playwright e2e plus axe, desktop and phone                      |
-| `npm run eval`                      | Evaluate the rules on the holdouts (refuses a modified holdout) |
+| Script                              | What it does                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `npm run ci`                        | Format check, lint, typecheck, unit tests, eval regression                 |
+| `npm run build && npm run test:e2e` | Playwright e2e plus axe, desktop and phone                                 |
+| `npm run eval`                      | Evaluate the rules on the holdouts and the business dev set                |
+| `npm run check:6492`                | Verify an undeployed smart-wallet signature against `BASE_SEPOLIA_RPC_URL` |
+
+Server-only environment variables: `DEMO_ADMIN_KEY` (presenter passcode; optional locally) and
+`BASE_SEPOLIA_RPC_URL` (smart-wallet signature checks; locally the public RPC is used without it).
 
 ## Built with
 
 Next.js 15 (App Router), React 19, TypeScript (strict), the
 [Coinbase Design System](https://github.com/coinbase/cds) (`@coinbase/cds-web`), viem and wagmi
-on Base Sepolia (chain 84532, canonical USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e`).
+with Base Account on Base Sepolia (chain 84532, canonical USDC
+`0x036CbD53842c5426634e7929541eC2318f3dCF7e`).
 
 ## Project layout
 
 ```
 src/
-  app/                 Routes, providers (CDS theme, reduced motion)
+  app/                 Routes: /business (Payee Check), /demo (engine), /api (route handlers)
   components/          UI built from CDS. No network access (lint-enforced)
-  hooks/               The only bridge from UI to providers and wallet
+  hooks/               The only bridge from UI to the API and the wallet
+  payee/               Pure Payee Check policy: EIP-712, verification, key continuity, payouts
   risk/                Pure decision engine: parsing, comparison, policy, re-verification
-  domain/              Shared types: HistoryEntry, Contact, TrustAnchor
-  providers/history/   HistoryProvider interface and the fixture provider
-  config/              Chain id and canonical USDC (single source of truth)
-  fixtures/            Deterministic demo scenarios
-eval/                  Frozen holdouts, dev set, reports, CI baseline
+  server/              Store, signature verification, chain client (API routes only)
+  domain/, config/     Shared types; chain id and canonical USDC (single source of truth)
+  fixtures/            Deterministic demo data
+eval/                  Frozen holdouts, dev sets (consumer and business), reports, CI baseline
 e2e/                   Playwright and axe
-docs/                  PRD, RISK_MODEL, EVAL, DECISIONS
+docs/                  PRD, MARKET, BUSINESS, RISK_MODEL, EVAL, DECISIONS
 ```
 
 ## How this was built
@@ -174,16 +223,20 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Read more
 
-- [docs/PRD.md](docs/PRD.md): who it is for, requirements, non-goals, metrics.
-- [docs/RISK_MODEL.md](docs/RISK_MODEL.md): the policy and the base-rate math behind the
-  lookalike rule.
-- [docs/EVAL.md](docs/EVAL.md): datasets, method, results and limitations.
+- [docs/PRD.md](docs/PRD.md): Payee Check: personas (Carla and Daniela), requirements, metrics.
+- [docs/MARKET.md](docs/MARKET.md): comparison with wallets, security vendors and payout providers,
+  with sources, and where SafeSend is weaker.
+- [docs/BUSINESS.md](docs/BUSINESS.md): customers, pricing and go-to-market hypotheses, risks.
+- [docs/RISK_MODEL.md](docs/RISK_MODEL.md) and [docs/EVAL.md](docs/EVAL.md): the engine's policy,
+  base-rate math and evaluation.
 - [docs/DECISIONS.md](docs/DECISIONS.md): every decision and why.
+- [docs/PRD-consumer.md](docs/PRD-consumer.md): the consumer product the engine came from.
 
 ## Status
 
-Done: the risk engine, evaluation, eight demo scenarios, accessibility and quality. Next: live
-mode on Base Sepolia (Coinbase Smart Wallet, Blockscout history with honest coverage labels).
+Done: the engine, its evaluation and consumer demo; Payee Check verification, address changes, the
+payout check, the API and the audit log. Next: paying the allowed rows on Base Sepolia, shared
+storage for cross-device demos, and the stage demo.
 
 ## Contributors
 

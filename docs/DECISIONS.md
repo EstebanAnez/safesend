@@ -570,3 +570,31 @@ verificationMethod }`. It's rate-limited per IP and documented with a curl examp
 - **Demo data:** Café Yungas has three past payouts (about 250 USDC) so the per-payee amount rule
   has a baseline; the demo reset restores them. Attack addresses in the sample batch are synthetic.
 - **Not yet:** paying the allowed rows (S13). The page says so; nothing is sent from it.
+
+## D30. The pitch, checked against sources (S14)
+
+Every claim in `docs/MARKET.md`, `docs/BUSINESS.md`, `docs/PRD.md` and the README was checked
+against the page it cites on 2026-12-07. What changed:
+
+- **Withdrawn: "WalletConnect's ownership verification only works inside their payout product."**
+  Its Wallet Verification page says "built into any transaction flow" and "before any pay-in or
+  payout": signature-based, via an API and hosted page, with an audit record. SafeSend's stated
+  difference is now narrower and specific: **requiring the previously verified key for an address
+  change**, and **lookalike checks against a payer's own verified payees**. Neither is described by
+  WalletConnect, Stripe or Airwallex in the pages read. Stripe Connect protects wallet changes with
+  identity verification (ID and selfie), which the comparison table states.
+- **Corrected: the Scam Sniffer figures.** The article reports two single-victim losses ($50 million
+  in December 2025, $12.2 million in January 2026), not monthly totals, and $12.2M rather than
+  $12.25M. The README (live since PR #9) said otherwise; fixed here. The CMU figures are confirmed:
+  "270M on-chain attacks targeting 17M victims" on Ethereum and BSC, "at least 83.8M USD".
+- **Labelled a hypothesis: "invoice fraud has moved from bank details to wallet addresses."** The
+  FBI's 2025 numbers (business email compromise about $3 billion) don't break out a crypto-wallet
+  variant in the sources read.
+- **Market size: one cited estimate only.** B2B stablecoin payments at a $36 billion annual run rate
+  (Artemis survey with Castle Island and Dragonfly, via The Block, May 2025). A larger McKinsey and
+  Artemis figure was found in search results but its page never loaded, so it isn't used.
+- **Pricing, go-to-market and the verified-payee network effect** are hypotheses and labelled so; no
+  invented market sizes, customers or revenue.
+- **Docs:** the business PRD replaces `docs/PRD.md` (Carla as payer, Daniela as payee); the consumer
+  PRD moves to `docs/PRD-consumer.md`. The README and home page lead with Payee Check and present the
+  consumer demo as the engine.

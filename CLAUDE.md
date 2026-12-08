@@ -4,10 +4,17 @@ Portfolio project by Esteban Anez for Coinbase summer 2027 internships (SWE fron
 Risk). It will be reviewed by a senior frontend engineer and a fraud risk analyst. **Quality and
 honesty over feature count.**
 
-**Claim (use this wording, never overstate):** "SafeSend helps people detect lookalike recipients
-before they send USDC, by tracking where every address in their history came from and making a
-clear decision at send time." Never say it "stops" or "prevents" address poisoning. It is a
-testnet prototype.
+**Product (D25):** SafeSend Payee Check, Confirmation of Payee for stablecoin payouts. Pitch
+sentence (verified, D30): "An email can say 'we changed our wallet', but it can't produce a
+signature from the vendor's previously verified address. SafeSend requires that signature for any
+address change." Do **not** claim WalletConnect's verification is payout-only (its page says
+otherwise). Market claims live in `docs/MARKET.md` and `docs/BUSINESS.md` with sources; anything
+unsourced is labelled a hypothesis.
+
+**Engine claim (the consumer demo):** "SafeSend helps people detect lookalike recipients before
+they send USDC, by tracking where every address in their history came from and making a clear
+decision at send time." Never say it "stops" or "prevents" address poisoning. It is a testnet
+prototype.
 
 ## Stack
 
@@ -124,19 +131,19 @@ Commands:
 
 ## Slice status (as of 2026-11-23)
 
-| Slice                 | Status                                                                                                                                                                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S0 setup              | Done                                                                                                                                                                                                                                                                                                                           |
-| S1 thin demo          | Done                                                                                                                                                                                                                                                                                                                           |
-| S2 risk engine        | Done                                                                                                                                                                                                                                                                                                                           |
-| S3 evaluation         | Done (v1, v2, rule switch)                                                                                                                                                                                                                                                                                                     |
-| S4 scenarios + polish | Done (7 scenarios incl. pasanaku, contacts, groups, comparison hero)                                                                                                                                                                                                                                                           |
-| S5 a11y + quality     | Done (keyboard-only e2e, focus + live region, reduced motion, dense history, loading/empty/error states). Lighthouse perf not reliably ≥ 90 on the laptop (D20): re-measure with PageSpeed Insights after deploy                                                                                                               |
-| **Ship the demo**     | **Next.** Deploy `/demo` to Vercel (**pause for approval first**), solid README + full PRD.md, demo GIF                                                                                                                                                                                                                        |
-| S6 live mode          | wagmi + Coinbase Smart Wallet; Explorer (Blockscout v2, no key needed) and RPC providers with honest coverage labels; use `resolveTransferSigner`; real send. **Pause before the first onchain write**                                                                                                                         |
-| S7 remaining docs     | README "how AI was used" note, DECISIONS and EVAL updates                                                                                                                                                                                                                                                                      |
-| S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                                                                                                                                  |
-| **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (done), S10 payees and verification (done), S11 change of address (done), S12 payout check and API (**in progress**), S14 docs, S13 execution, then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
+| Slice                 | Status                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0 setup              | Done                                                                                                                                                                                                                                                                                                                                  |
+| S1 thin demo          | Done                                                                                                                                                                                                                                                                                                                                  |
+| S2 risk engine        | Done                                                                                                                                                                                                                                                                                                                                  |
+| S3 evaluation         | Done (v1, v2, rule switch)                                                                                                                                                                                                                                                                                                            |
+| S4 scenarios + polish | Done (7 scenarios incl. pasanaku, contacts, groups, comparison hero)                                                                                                                                                                                                                                                                  |
+| S5 a11y + quality     | Done (keyboard-only e2e, focus + live region, reduced motion, dense history, loading/empty/error states). Lighthouse perf not reliably ≥ 90 on the laptop (D20): re-measure with PageSpeed Insights after deploy                                                                                                                      |
+| **Ship the demo**     | **Next.** Deploy `/demo` to Vercel (**pause for approval first**), solid README + full PRD.md, demo GIF                                                                                                                                                                                                                               |
+| S6 live mode          | wagmi + Coinbase Smart Wallet; Explorer (Blockscout v2, no key needed) and RPC providers with honest coverage labels; use `resolveTransferSigner`; real send. **Pause before the first onchain write**                                                                                                                                |
+| S7 remaining docs     | README "how AI was used" note, DECISIONS and EVAL updates                                                                                                                                                                                                                                                                             |
+| S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                                                                                                                                         |
+| **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (done), S10 payees and verification (done), S11 change of address (done), S12 payout check and API (done), S14 docs (**in progress**), S13 execution, then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
 
 ## Open decisions and known gaps
 

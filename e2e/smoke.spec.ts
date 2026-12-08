@@ -14,7 +14,15 @@ test('home renders the product claim and passes axe', async ({ page }) => {
 
 test('home: scale with its source, demo clip, author and code links', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText(/270 million attempts/)).toBeVisible();
+  await expect(page.getByText(/270 million address-poisoning attacks/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Try the payout check' })).toHaveAttribute(
+    'href',
+    '/business/payouts',
+  );
+  await expect(page.getByRole('link', { name: 'Try the consumer demo' })).toHaveAttribute(
+    'href',
+    '/demo',
+  );
   await expect(page.getByRole('link', { name: /arXiv 2501\.16681/ })).toHaveAttribute(
     'href',
     'https://arxiv.org/abs/2501.16681',
