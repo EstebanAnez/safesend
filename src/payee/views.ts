@@ -18,6 +18,8 @@ export interface PayeeView {
   expectedAddress: Address | null;
   /** The onchain stamp of this verification, if published (D34). */
   attestation: { uid: Hex; url: string } | null;
+  /** Stamps of addresses this payee no longer uses, still valid onchain until revoked. */
+  staleAttestations: { uid: Hex; address: Address; url: string }[];
 }
 
 export interface OrgState {
@@ -39,6 +41,11 @@ export function payeeView(p: Payee): PayeeView {
     attestation: p.verified?.attestation
       ? { uid: p.verified.attestation.uid, url: easscanUrl(p.verified.attestation.uid) }
       : null,
+    staleAttestations: (p.staleAttestations ?? []).map((s) => ({
+      uid: s.uid,
+      address: s.address,
+      url: easscanUrl(s.uid),
+    })),
   };
 }
 

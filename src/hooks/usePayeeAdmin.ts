@@ -121,6 +121,25 @@ export function usePayeeAdmin() {
     [call],
   );
 
+  /** Revoke a stale stamp after an address change (D34). */
+  const revocationPlan = useCallback(
+    (payeeId: string, uid: string) =>
+      call<AttestationPlanJson>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation/revoke?uid=${encodeURIComponent(uid)}`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  const recordRevocation = useCallback(
+    (payeeId: string, uid: string, txHash: string) =>
+      call<{ payee: PayeeView }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation/revoke`,
+        { uid, txHash },
+      ),
+    [call],
+  );
+
   return {
     passcode,
     setPasscode,
@@ -133,5 +152,7 @@ export function usePayeeAdmin() {
     recordExecution,
     attestationPlan,
     recordAttestation,
+    revocationPlan,
+    recordRevocation,
   };
 }
