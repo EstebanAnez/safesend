@@ -16,33 +16,61 @@ export default function HomePage() {
       <AppHeader />
       <VStack as="main" gap={3} padding={3} maxWidth={720} width="100%" alignSelf="center">
         <VStack gap={2}>
+          <Text as="p" font="label1" color="fgPrimary">
+            SafeSend Payee Check
+          </Text>
           <Text as="h1" font="title1">
-            Check the recipient before you send
+            Confirmation of Payee for stablecoin payouts
           </Text>
           <Text as="p" font="body" color="fgMuted">
-            SafeSend helps people detect lookalike recipients before they send USDC, by tracking
-            where every address in their history came from and making a clear decision at send time.
+            Each payee proves, with a free signature, that they control their wallet. Every payout
+            row then gets Allow, Hold or Block before anything is sent. An email can say “we changed
+            our wallet”, but it can’t produce a signature from the vendor’s previously verified
+            address. SafeSend requires that signature for any address change.
           </Text>
           <Text as="p" font="body">
-            Address poisoning: about 270 million attempts against 17 million victims, with at least
-            $83.8 million lost (
+            Lookalike addresses are a large-scale attack: about 270 million address-poisoning
+            attacks against 17 million victims on Ethereum and BSC, with at least $83.8 million lost
+            (
             <Link href={PAPER} openInNewWindow>
               Tsuchiya et al., Carnegie Mellon, arXiv 2501.16681
             </Link>
             ).
           </Text>
-          <NextLink href="/demo">
-            <Text as="span" font="headline" color="fgPrimary" underline>
-              Try the demo scenarios
-            </Text>
-          </NextLink>
+          <HStack gap={3} flexWrap="wrap">
+            <NextLink href="/business/payouts">
+              <Text as="span" font="headline" color="fgPrimary" underline>
+                Try the payout check
+              </Text>
+            </NextLink>
+            <NextLink href="/business">
+              <Text as="span" font="headline" color="fgPrimary" underline>
+                Verify a payee
+              </Text>
+            </NextLink>
+          </HStack>
+        </VStack>
+
+        <VStack gap={1} as="section" aria-labelledby="engine-heading">
+          <Text as="h2" font="title3" id="engine-heading">
+            The engine
+          </Text>
+          <Text as="p" font="body" color="fgMuted">
+            Payee Check is built on SafeSend’s consumer send screen, which detects lookalike
+            recipients by tracking where every address in a person’s history came from.{' '}
+            <NextLink href="/demo">
+              <Text as="span" font="body" color="fgPrimary" underline>
+                Try the consumer demo
+              </Text>
+            </NextLink>
+          </Text>
         </VStack>
 
         <DemoVideo />
 
         <VStack gap={1}>
           <Text as="p" font="label2" color="fgMuted">
-            Prototype on Base Sepolia testnet. No real money; every send in the demo is simulated.
+            Prototype on Base Sepolia testnet with one fictional demo organization. No real money.
           </Text>
           <HStack gap={2} flexWrap="wrap">
             <Text as="p" font="label2">
