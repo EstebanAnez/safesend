@@ -46,6 +46,9 @@ test('change of address: old wallet approves, new wallet verifies, the dashboard
     timeout: 10_000,
   });
   await expect(row.getByText('Verified with signature')).toBeVisible();
+  // A replaced address waits 48 hours before it can be paid (D32).
+  await expect(row.getByText('Cooling off')).toBeVisible();
+  await expect(row.getByText(/^Payable from /)).toBeVisible();
 });
 
 test('vendor change page: needs the verified wallet, warns about approving for someone else, passes axe', async ({
@@ -96,4 +99,5 @@ test('lost wallet: manual re-verification needs a real note and shows as weaker'
   await page.getByRole('button', { name: 'Re-verify manually' }).click();
   const row = page.getByRole('listitem').filter({ hasText: name });
   await expect(row.getByText('Verified manually (weaker)')).toBeVisible();
+  await expect(row.getByText('Cooling off')).toBeVisible();
 });

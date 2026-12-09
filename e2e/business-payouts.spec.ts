@@ -50,6 +50,18 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
     .getByLabel('Why this amount is expected')
     .fill('Annual prepayment, PO 2291 signed by the CFO');
   await urgent.getByRole('button', { name: 'Release with this note' }).click();
+
+  // 2,400 USDC: a second, different person must approve too (D37).
+  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(
+    urgent.getByText('Approved by Carla, needs a second approver').first(),
+  ).toBeVisible();
+  await urgent.getByLabel(/Second approver/).fill('carla');
+  await urgent.getByRole('button', { name: 'Approve as second approver' }).click();
+  await expect(urgent.getByRole('alert')).toContainText('someone other than Carla');
+  await axe(page);
+  await urgent.getByLabel(/Second approver/).fill('Mateo');
+  await urgent.getByRole('button', { name: 'Approve as second approver' }).click();
   await expect(urgent.getByText('Allow', { exact: true })).toBeVisible();
 
   // The emailed "new wallet" stays held: there is nothing to release.

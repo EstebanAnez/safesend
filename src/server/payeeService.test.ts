@@ -265,9 +265,10 @@ describe('change of address (both keys)', () => {
     });
 
     const kinds = (await store.listAudit(DEMO_ORG.id)).map((e) => e.kind);
-    expect(kinds.slice(-4)).toEqual([
+    expect(kinds.slice(-5)).toEqual([
       'invite-created',
       'change-approved-by-old-key',
+      'change-alert-sent', // "Was this you?" to the payee's contact (D35)
       'verification-rejected',
       'change-completed',
     ]);
@@ -314,8 +315,13 @@ describe('change of address (both keys)', () => {
       now: NOW,
     });
     expect(ok).toMatchObject({ ok: true, value: { verifiedAddress: to, method: 'manual' } });
-    const last = (await store.listAudit(DEMO_ORG.id)).at(-1);
-    expect(last).toMatchObject({ kind: 'manual-reverification', data: { by: 'Carla' } });
-    expect(last?.summary).toMatch(/weaker than a signature/);
+    const [manual, alert] = (await store.listAudit(DEMO_ORG.id)).slice(-2);
+    expect(manual).toMatchObject({ kind: 'manual-reverification', data: { by: 'Carla' } });
+    // A manual change is exactly what a fraudster talks a payer into: the payee is alerted (D35).
+    expect(alert).toMatchObject({
+      kind: 'change-alert-sent',
+      data: { kind: 'manual-reverification' },
+    });
+    expect(manual?.summary).toMatch(/weaker than a signature/);
   });
 });
