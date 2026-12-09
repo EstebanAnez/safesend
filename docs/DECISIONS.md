@@ -713,3 +713,37 @@ with its reason codes; the dashboard makes it readable at a glance.
   Each bar carries its count and share as text.
 - **The deciding reason** is the first reason code, so a lookalike BLOCK counts once as a
   lookalike. Both lookalike codes share one label.
+## D39. Basenames, display only
+
+**Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
+the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(its Basename)". It is
+never shown for an unverified address, never makes an address trusted, and never changes a
+decision.
+
+**Why display only.** Anyone can register a Basename, including one that reads like a supplier's
+("textiles-sucre.basetest.eth"). Showing a name next to an unverified or lookalike address would
+make a scam look legitimate; letting a name grant trust would replace a signature with something
+anyone can buy. Next to an address that already passed verification, though, a name the payee
+chose is a familiar cue that helps a person recognize it.
+
+**How the lookup works** (`src/risk/basename.ts`, `src/server/basenames.ts`, `GET /api/names`).
+Contracts checked onchain on Base Sepolia on 2026-12-08:
+
+- **Registry** `0x1493b2567056c2181630115660963E13A8E32735`: `owner(namehash("basetest.eth"))` is
+  the Basenames BaseRegistrar `0xa0c70ec36c010b55e3c434d6c6ebeec50c705794`.
+- **L2Resolver** `0x6533C94869D28fAA8dF77cc63f9e2b2D6Cf77eBA`: the resolver of registered names. It
+  stores primary names under the ENSIP-11 reverse node for Base Sepolia's coin type,
+  `namehash("<addr>.80014a34.reverse")` (0x80000000 | 84532). The older ReverseRegistrar's
+  `80002105.reverse` nodes were empty for the wallets tested.
+- **Forward check.** A reverse record is a claim anyone can write for their own address, naming
+  any string. A name is shown only if the registry's resolver for that name returns the same
+  address. Tested live: `karatum.basetest.eth` and `velvetvance.basetest.eth` round-trip; the USDC
+  contract has no name.
+- **Plain names only:** lowercase letters, digits and hyphens directly under `basetest.eth`. A name
+  with Unicode (a Cyrillic "а" looks like "a") or another parent is not shown.
+- **Failure is silent.** An RPC error or timeout means no name, never an error on screen. Results
+  are cached for 10 minutes per server instance. The route takes at most 25 addresses and is
+  rate-limited like the other open routes.
+
+**Seeing it.** The demo's seeded payees use synthetic addresses with no names, so a name appears
+only after a payee verifies with a wallet that has a primary `basetest.eth` name.

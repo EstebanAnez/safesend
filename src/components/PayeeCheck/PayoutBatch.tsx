@@ -12,6 +12,7 @@ import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
 import { demoBatchCsv } from '@/fixtures/payeeDemo';
+import { useBasenames } from '@/hooks/useBasenames';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
@@ -123,6 +124,10 @@ export function PayoutBatch() {
   const checked = rows.filter((r) => r.result);
   const total = (d: PayoutDecision) => checked.filter((r) => r.result?.decision === d);
   const allowed = total('ALLOW');
+  // Display only (D39): names for rows already at a verified address.
+  const basenames = useBasenames(
+    allowed.flatMap((r) => (r.result?.verifiedAddress ? [r.result.verifiedAddress] : [])),
+  );
   const payable = allowed.filter((r) => !paid.has(r.key));
 
   return (
@@ -232,6 +237,9 @@ export function PayoutBatch() {
                   row={row}
                   last={i === rows.length - 1}
                   onRecover={(r) => void recover(r)}
+                  {...(row.result?.decision === 'ALLOW' && basenames.has(row.address.toLowerCase())
+                    ? { basename: basenames.get(row.address.toLowerCase()) ?? '' }
+                    : {})}
                   onRelease={(r, by, why) => recheckOne(r, { by, why })}
                   {...(paid.has(row.key) ? { paidLink: paid.get(row.key) ?? '' } : {})}
                 />

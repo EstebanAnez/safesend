@@ -6,6 +6,7 @@ import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
+import { useBasenames } from '@/hooks/useBasenames';
 import { formatTime } from '@/lib/format';
 import type { PayeeView } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
@@ -27,6 +28,10 @@ export const PayeeList = memo(function PayeeList({
   onChange,
   onLostKey,
 }: Props) {
+  // Display only (D39): the name a verified wallet chose for itself, never a reason to trust it.
+  const basenames = useBasenames(
+    payees.flatMap((p) => (p.verifiedAddress ? [p.verifiedAddress] : [])),
+  );
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
       {payees.map((p, i) => {
@@ -53,6 +58,11 @@ export const PayeeList = memo(function PayeeList({
                         {displayAddress(p.verifiedAddress)}
                       </Text>
                     </>
+                  )}
+                  {p.verifiedAddress && basenames.has(p.verifiedAddress.toLowerCase()) && (
+                    <Text as="span" font="label2" color="fgMuted">
+                      {basenames.get(p.verifiedAddress.toLowerCase())} (its Basename)
+                    </Text>
                   )}
                   {p.pendingAddress && (
                     <Text as="span" font="label2" mono color="fgMuted">

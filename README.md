@@ -63,6 +63,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
 6. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
    holds and blocks, all from the audit log.
+6. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+   (after a forward check), never next to an unverified address, and never as a reason to trust.
 
 ## How it compares
 
