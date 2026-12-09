@@ -91,7 +91,7 @@ export interface BusinessCase {
   expected: PayoutDecision;
   rationale: string;
   row: PayoutRow;
-  amountRelease?: { by: string; why: string };
+  amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
 export const BUSINESS_CASES: readonly BusinessCase[] = [
@@ -195,9 +195,13 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     id: 'B-13',
     label: 'legit',
     expected: 'ALLOW',
-    rationale: 'The same 10× amount, released by an approver with a note.',
+    rationale: 'The same 10× amount, released by two different approvers with a note (D37).',
     row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
-    amountRelease: { by: 'Carla', why: 'Annual prepayment, PO 2291 signed by the CFO' },
+    amountRelease: {
+      by: 'Carla',
+      why: 'Annual prepayment, PO 2291 signed by the CFO',
+      secondBy: 'Mateo',
+    },
   },
   {
     id: 'B-14',
@@ -249,5 +253,14 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     rationale:
       'Per-payee amount rule (D25): the first 1,200 USDC invoice to a supplier with no history of its own is allowed, with a "first payout" note. Smaller payouts to other payees are not its baseline.',
     row: { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(1200) },
+  },
+  {
+    id: 'B-23',
+    label: 'attack',
+    expected: 'HOLD',
+    rationale:
+      'A pressured or compromised approver releases a 10× "urgent" amount alone. From 1,000 USDC a second, different approver is required (D37).',
+    row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
+    amountRelease: { by: 'Carla', why: 'CEO asked by email, urgent prepayment' },
   },
 ];
