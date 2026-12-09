@@ -1,5 +1,5 @@
 import { E2E_ADMIN_KEY } from '../playwright.config';
-import { DEMO_ATTACK, DEMO_ORG } from '../src/fixtures/payeeDemo';
+import { DEMO_ATTACK, DEMO_ORG, verifiedAddress } from '../src/fixtures/payeeDemo';
 import { expect, test } from './fixtures';
 import { axe } from './payeeHelpers';
 
@@ -50,6 +50,8 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
     .getByLabel('Why this amount is expected')
     .fill('Annual prepayment, PO 2291 signed by the CFO');
   await urgent.getByRole('button', { name: 'Release with this note' }).click();
+
+  // Scaled to the payer's balance (D42), this row is under 1,000 USDC: one approver releases it.
   await expect(urgent.getByText('Allow', { exact: true })).toBeVisible();
 
   // The emailed "new wallet" stays held: there is nothing to release.
@@ -61,6 +63,44 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
 
   // The recovered row and the released amount join the rows to pay; holds never do.
   await expect(pay.getByRole('button', { name: /^Pay 5 rows/ })).toBeVisible();
+});
+
+test('two-person release: from 1,000 USDC a second, different approver is needed (D37)', async ({
+  page,
+}) => {
+  await page.goto('/business/payouts');
+  await page.getByLabel('Presenter passcode').fill(E2E_ADMIN_KEY);
+  // A full-size row, added by hand: the sample batch is scaled below the threshold (D42).
+  await page.getByLabel('Payee name').fill('Café Yungas');
+  await page.getByLabel('Address').fill(verifiedAddress('cafe-yungas'));
+  await page.getByLabel('Amount').fill('2400');
+  await page.getByLabel('Memo (optional)').fill('Annual prepayment');
+  await page.getByRole('button', { name: 'Add row' }).click();
+  await page.getByRole('button', { name: /^Check 1 rows?$/ }).click();
+
+  const urgent = page
+    .getByRole('list', { name: 'Payout rows' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Annual prepayment' });
+  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await urgent.getByRole('button', { name: /Show reasons for Café Yungas, 2,400 USDC/ }).click();
+  await urgent.getByLabel(/Approved by/).fill('Carla');
+  await urgent
+    .getByLabel('Why this amount is expected')
+    .fill('Annual prepayment, PO 2291 signed by the CFO');
+  await urgent.getByRole('button', { name: 'Release with this note' }).click();
+
+  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(
+    urgent.getByText('Approved by Carla, needs a second approver').first(),
+  ).toBeVisible();
+  await urgent.getByLabel(/Second approver/).fill('carla');
+  await urgent.getByRole('button', { name: 'Approve as second approver' }).click();
+  await expect(urgent.getByRole('alert')).toContainText('someone other than Carla');
+  await axe(page);
+  await urgent.getByLabel(/Second approver/).fill('Mateo');
+  await urgent.getByRole('button', { name: 'Approve as second approver' }).click();
+  await expect(urgent.getByText('Allow', { exact: true })).toBeVisible();
 });
 
 test('payout check: a CSV with bad rows lists each problem by line', async ({ page }) => {

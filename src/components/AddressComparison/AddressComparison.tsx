@@ -4,6 +4,7 @@ import { memo, useId } from 'react';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Text } from '@coinbase/cds-web/typography';
 import type { Address } from 'viem';
+import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { displayPosition } from '@/risk/confirmation';
 import type { CharacterComparison } from '@/risk/types';
 
@@ -99,15 +100,21 @@ export const AddressComparison = memo(function AddressComparison({
       </VStack>
 
       <VStack gap={0.5}>
-        <Text as="p" font="label2" color="fgMuted">
-          {candidateLabel}
-        </Text>
+        <HStack gap={1} alignItems="center">
+          <AddressFingerprint address={comparison.candidate} />
+          <Text as="p" font="label2" color="fgMuted">
+            {candidateLabel}
+          </Text>
+        </HStack>
         <Text as="p" mono font="label2" color="fg">
           {comparison.candidate}
         </Text>
-        <Text as="p" font="label2" color="fgMuted">
-          {anchorLabel}
-        </Text>
+        <HStack gap={1} alignItems="center">
+          <AddressFingerprint address={comparison.anchor} />
+          <Text as="p" font="label2" color="fgMuted">
+            {anchorLabel}
+          </Text>
+        </HStack>
         <Text as="p" mono font="label2" color="fg">
           {comparison.anchor}
         </Text>

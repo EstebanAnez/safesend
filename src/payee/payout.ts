@@ -7,7 +7,20 @@ import { amountBaseline, exceedsBaseline } from '@/risk/amount';
 import { evaluateRisk } from '@/risk/evaluate';
 import { buildNameBook } from '@/risk/names';
 import type { Reason, RiskConfig } from '@/risk/types';
+import { ADDRESS_CHANGE_COOLING_OFF_SECONDS, coolingOffEndsAt } from './continuity';
 import type { Org, Payee, VerificationMethod } from './types';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * "17 Jan 2027, 08:00 UTC". Rounded up to the minute, so the time shown is never
+ * earlier than when the row actually becomes payable. Pure: no locale, no time zone.
+ */
+export function utcStamp(unixSeconds: number): string {
+  const d = new Date(Math.ceil(unixSeconds / 60) * 60_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()] ?? ''} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
 
 /**
  * Payout check (docs/DECISIONS.md D25): every payout row gets ALLOW, HOLD or
@@ -19,7 +32,11 @@ import type { Org, Payee, VerificationMethod } from './types';
  * - HOLD: the payee is unknown or unverified, the address isn't the one the
  *   payee verified, or the amount is far above this payee's own history (D11,
  *   per payee only: fewer than 3 payouts means no amount signal; D25).
- *   Only the amount HOLD can be released, with a logged note.
+ *   Only the amount HOLD can be released, with a logged note; from
+ *   TWO_PERSON_RELEASE_MIN up, two different approvers must sign off (D37).
+ * - HOLD (not releasable): the verified address replaced an earlier one less
+ *   than 48 hours ago (cooling-off, D32).
+ * - HOLD (not releasable): the payee reported an address change as "not me" (D35).
  * - ALLOW: a verified payee, the exact verified address, nothing else.
  */
 
@@ -30,8 +47,11 @@ export type PayoutCode =
   | 'PAYEE_UNKNOWN'
   | 'PAYEE_UNVERIFIED'
   | 'ADDRESS_NOT_VERIFIED'
+  | 'ADDRESS_COOLING_OFF'
+  | 'PAYEE_FROZEN'
   | 'AMOUNT_UNUSUAL'
   | 'AMOUNT_RELEASED'
+  | 'AMOUNT_NEEDS_SECOND_APPROVER'
   | 'FIRST_PAYOUT'
   | 'VERIFIED_MATCH';
 
@@ -62,8 +82,32 @@ export interface PayoutContext {
   /** Past payouts actually executed by this org, for the amount rule. */
   history: readonly { payeeId: string; amount: bigint }[];
   config: RiskConfig;
+  /** Unix seconds: the cooling-off period on a changed address is measured against it (D32). */
+  now: number;
   /** An approver released this row's amount HOLD (never any other HOLD, never a BLOCK). */
-  amountRelease?: { by: string; why: string };
+  amountRelease?: AmountRelease;
+}
+
+export interface AmountRelease {
+  by: string;
+  why: string;
+  /** The second approver, required from TWO_PERSON_RELEASE_MIN up (D37). */
+  secondBy?: string;
+}
+
+/** From this amount up, releasing an unusual amount needs two different approver names (D37). */
+export const TWO_PERSON_RELEASE_MIN = 1_000_000_000n; // 1,000 USDC (6 decimals)
+
+/** Approver names compare trimmed and case-insensitively: "carla" is not a second person. */
+export function sameApprover(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Does this release have every approval it needs for this amount? */
+export function releaseComplete(amount: bigint, release: AmountRelease): boolean {
+  if (amount < TWO_PERSON_RELEASE_MIN) return true;
+  const second = release.secondBy?.trim() ?? '';
+  return second !== '' && !sameApprover(release.by, second);
 }
 
 export interface PayoutResult {
@@ -176,6 +220,15 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
       explanation: `SafeSend has no payee called "${(row.name ?? row.payeeId ?? '').trim()}". Add them and ask them to verify their wallet before paying.`,
     });
   }
+  // The payee said an address change "wasn't me" (D35): nothing is paid until the payer
+  // confirms with them and unfreezes. Not releasable like the amount HOLD.
+  if (payee.frozen) {
+    return hold(base, {
+      code: 'PAYEE_FROZEN',
+      title: `${payee.name} reported a change they didn't make`,
+      explanation: `${payee.name} answered "this wasn't me" to an address-change alert, so their payouts are frozen. Call them on a number you already have, then unfreeze them on the Payees page.`,
+    });
+  }
   if (!payee.verified) {
     return hold(base, {
       code: 'PAYEE_UNVERIFIED',
@@ -192,6 +245,23 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
       explanation: pending
         ? `${payee.name} approved moving to this address from their verified wallet, but the new wallet hasn't signed yet. Payments go to it once it does.`
         : `An email can't change this. Ask ${payee.name} to approve the change from their verified wallet.`,
+    });
+  }
+
+  // 2b. Cooling-off (D32): a REPLACED address waits before it can be paid, even
+  // though both keys (or a manual check) approved it. Not releasable: the wait
+  // is what gives the real payee time to notice a change they didn't make.
+  const coolingEnds = coolingOffEndsAt(payee);
+  if (coolingEnds !== null && ctx.now < coolingEnds) {
+    const hoursLeft = Math.ceil((coolingEnds - ctx.now) / 3600);
+    const how =
+      payee.verified.method === 'manual'
+        ? 'after a manual re-verification'
+        : 'with signatures from the old and new wallets';
+    return hold(base, {
+      code: 'ADDRESS_COOLING_OFF',
+      title: `${payee.name}'s address changed recently`,
+      explanation: `This address replaced ${payee.name}'s previous one ${how}. New addresses can be paid ${ADDRESS_CHANGE_COOLING_OFF_SECONDS / 3600} hours after a change, so the real ${payee.name} has time to report a change they didn't make. Payable from ${utcStamp(coolingEnds)} (in about ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}).`,
     });
   }
 
@@ -218,10 +288,20 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
         explanation: `This is more than ${ctx.config.amountAnomalyMultiplier} times ${usual}. An approver can release it with a note saying who approved it and why.`,
       });
     }
+    if (!releaseComplete(row.amount, ctx.amountRelease)) {
+      return hold(base, {
+        code: 'AMOUNT_NEEDS_SECOND_APPROVER',
+        title: `Approved by ${ctx.amountRelease.by}, needs a second approver`,
+        explanation: `Releasing ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more needs a second approver whose name differs from ${ctx.amountRelease.by}. Two different names, both logged. This demo doesn't check who typed them.`,
+      });
+    }
+    const who = ctx.amountRelease.secondBy?.trim()
+      ? `${ctx.amountRelease.by} and ${ctx.amountRelease.secondBy.trim()}`
+      : ctx.amountRelease.by;
     reasons.push({
       code: 'AMOUNT_RELEASED',
       severity: 'info',
-      title: `Unusual amount, released by ${ctx.amountRelease.by}`,
+      title: `Unusual amount, released by ${who}`,
       explanation: `More than ${ctx.config.amountAnomalyMultiplier} times ${usual}. Released: ${ctx.amountRelease.why}`,
     });
   }

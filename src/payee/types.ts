@@ -30,6 +30,18 @@ export interface VerifiedAddress {
   note?: string;
   /** manual: who recorded it. */
   by?: string;
+  /**
+   * Set when this address REPLACED an earlier verified one (a completed
+   * two-key change, or a manual re-verification after a lost key). Starts the
+   * cooling-off period (D32). Absent for a payee's first verification.
+   */
+  previousAddress?: Address;
+  /** Set once this verification is published onchain as an EAS attestation (D34). */
+  attestation?: {
+    uid: Hex;
+    txHash: Hex;
+    attestedAt: number;
+  };
 }
 
 /** Approved by the CURRENT verified key; waiting for the new key to sign too. */
@@ -51,7 +63,39 @@ export interface Payee {
   expectedAddress?: Address;
   verified: VerifiedAddress | null;
   pendingChange: PendingChange | null;
+  /** "Was this you?" alerts sent to the payee's contact about address changes (D35). */
+  alerts?: ChangeAlert[];
+  /** Set when the payee answered "this wasn't me": every payout is HOLD until the payer clears it. */
+  frozen?: { at: number; alertToken: string } | null;
+  /**
+   * Onchain stamps of addresses this payee no longer uses (D34). They still
+   * say "verified" onchain until the payer revokes them.
+   */
+  staleAttestations?: { uid: Hex; address: Address; since: number }[];
+  /**
+   * Random 32 bytes, made by the server the first time this payee is published
+   * onchain (D34) and never shown in any public view. It goes into `payeeRef`,
+   * so the onchain reference can't be traced back to the payee's name.
+   */
+  attestationSalt?: Hex;
   createdAt: number;
+}
+
+/**
+ * "Was this you?" (D35): sent to the payee's contact on file when their payout
+ * address is about to change or was changed manually. The link lets the real
+ * payee say it wasn't them, which freezes payouts. Possession of the token is
+ * what lets someone answer, like an invite.
+ */
+export interface ChangeAlert {
+  token: string;
+  kind: 'change-approved' | 'manual-reverification';
+  /** The verified address at the time (null if there was none). */
+  fromAddress: Address | null;
+  toAddress: Address;
+  createdAt: number;
+  expiresAt: number;
+  response: { answer: 'me' | 'not-me'; at: number } | null;
 }
 
 /**
@@ -88,7 +132,14 @@ export type AuditKind =
   | 'verification-rejected'
   | 'payout-decision'
   | 'payout-released'
+  | 'payout-release-approved'
   | 'payout-executed'
+  | 'change-alert-sent'
+  | 'change-confirmed-by-payee'
+  | 'change-reported-by-payee'
+  | 'payee-unfrozen'
+  | 'attestation-published'
+  | 'attestation-revoked'
   | 'demo-reset';
 
 /** Append-only. Never edited or deleted (except a demo reset, which is itself logged). */

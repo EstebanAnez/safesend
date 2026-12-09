@@ -1,4 +1,4 @@
-import { BUSINESS_CASES, HISTORY, ORG, PAYEES } from '../eval/dev/business-cases';
+import { BUSINESS_CASES, HISTORY, NOW, ORG, PAYEES } from '../eval/dev/business-cases';
 import { checkPayout } from '../src/payee/payout';
 import type { PayoutDecision } from '../src/payee/payout';
 import { DEFAULT_RISK_CONFIG } from '../src/risk/config';
@@ -22,12 +22,13 @@ export function runBusinessDev(): BusinessRun[] {
       payees: PAYEES,
       history: HISTORY,
       config: DEFAULT_RISK_CONFIG,
+      now: NOW,
       ...(c.amountRelease ? { amountRelease: c.amountRelease } : {}),
     }).decision,
   }));
 }
 
-/** Markdown lines for `npm run eval`. Counts only: a 19-case dev set supports no rates. */
+/** Markdown lines for `npm run eval`. Counts only: a dev set this small supports no rates. */
 export function businessReport(runs: readonly BusinessRun[]): string[] {
   const count = (label: 'attack' | 'legit', d: PayoutDecision) =>
     runs.filter((r) => r.label === label && r.actual === d).length;

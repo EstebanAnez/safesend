@@ -5,7 +5,7 @@ import { demoBatchTotal } from '@/server/payer';
 export const dynamic = 'force-dynamic';
 
 /**
- * The sample batch, scaled to DEMO_BATCH_TOTAL_USDC (D32) so its history and
+ * The sample batch, scaled to DEMO_BATCH_TOTAL_USDC (D42) so its history and
  * its rows share one scale. Synthetic data; no passcode needed to read it.
  */
 export function GET() {

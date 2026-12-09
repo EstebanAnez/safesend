@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 
-/** Fetches the sample batch, scaled server-side to what the payer can pay (D32). */
+/** Fetches the sample batch, scaled server-side to what the payer can pay (D42). */
 export function useSampleBatch() {
   return useCallback(async (): Promise<
     { ok: true; csv: string } | { ok: false; message: string }

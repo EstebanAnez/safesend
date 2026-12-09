@@ -20,7 +20,7 @@ export function configuredPayer(
   return parsed.ok ? parsed.address : DEMO_SEED.org.payerAddress;
 }
 
-/** Default cap for the sample batch: what a lightly funded testnet payer can pay (D32). */
+/** Default cap for the sample batch: what a lightly funded testnet payer can pay (D42). */
 export const DEFAULT_DEMO_BATCH_TOTAL_USDC = 24;
 
 /**

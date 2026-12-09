@@ -11,6 +11,7 @@ import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
+import { useBasenames } from '@/hooks/useBasenames';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { usePayeeOrg } from '@/hooks/usePayeeOrg';
 import { useSampleBatch } from '@/hooks/useSampleBatch';
@@ -18,7 +19,7 @@ import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
 import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
 import { parsePayoutCsv } from '@/payee/csv';
 import type { CsvProblem } from '@/payee/csv';
-import type { PayoutDecision } from '@/payee/payout';
+import type { AmountRelease, PayoutDecision } from '@/payee/payout';
 import { DECISION_TAG } from './decisionTag';
 import { PayoutRowCard } from './PayoutRowCard';
 import type { BatchRow } from './PayoutRowCard';
@@ -33,7 +34,7 @@ const PayWallet = dynamic(() => import('./PayWallet'), {
   loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
 });
 
-const toRequest = (r: BatchRow, release?: { by: string; why: string }): BatchRowRequest => ({
+const toRequest = (r: BatchRow, release?: AmountRelease): BatchRowRequest => ({
   key: r.key,
   name: r.name,
   address: r.address,
@@ -103,10 +104,14 @@ export function PayoutBatch() {
     );
   };
 
-  const recheckOne = async (row: BatchRow, release?: { by: string; why: string }) => {
+  const recheckOne = async (row: BatchRow, release?: AmountRelease) => {
     const r = await admin.checkBatch([toRequest(row, release)]);
     if (!r.ok) return r.message;
     applyResults(r.value.results);
+    // Keep the first approval on the row, so a second approver can add theirs (D37).
+    if (release) {
+      setRows((prev) => prev.map((x) => (x.key === row.key ? { ...x, release } : x)));
+    }
     const d = r.value.results[0]?.result?.decision;
     setAnnouncement(`${row.name}: ${d ? DECISION_TAG[d].text : 'checked'}.`);
     return null;
@@ -115,7 +120,15 @@ export function PayoutBatch() {
   const recover = async (row: BatchRow) => {
     const to = row.result?.recoverTo;
     if (!to) return;
-    const fixed: BatchRow = { ...row, name: to.name, address: to.address, result: null };
+    // A new destination starts with no approvals.
+    const fixed: BatchRow = {
+      key: row.key,
+      name: to.name,
+      address: to.address,
+      amount: row.amount,
+      memo: row.memo,
+      result: null,
+    };
     setRows((prev) => prev.map((r) => (r.key === row.key ? fixed : r)));
     const problem = await recheckOne(fixed);
     if (problem) setError(problem);
@@ -124,6 +137,10 @@ export function PayoutBatch() {
   const checked = rows.filter((r) => r.result);
   const total = (d: PayoutDecision) => checked.filter((r) => r.result?.decision === d);
   const allowed = total('ALLOW');
+  // Display only (D39): names for rows already at a verified address.
+  const basenames = useBasenames(
+    allowed.flatMap((r) => (r.result?.verifiedAddress ? [r.result.verifiedAddress] : [])),
+  );
   const payable = allowed.filter((r) => !paid.has(r.key));
 
   return (
@@ -240,7 +257,10 @@ export function PayoutBatch() {
                   row={row}
                   last={i === rows.length - 1}
                   onRecover={(r) => void recover(r)}
-                  onRelease={(r, by, why) => recheckOne(r, { by, why })}
+                  {...(row.result?.decision === 'ALLOW' && basenames.has(row.address.toLowerCase())
+                    ? { basename: basenames.get(row.address.toLowerCase()) ?? '' }
+                    : {})}
+                  onRelease={(r, release) => recheckOne(r, release)}
                   {...(paid.has(row.key) ? { paidLink: paid.get(row.key) ?? '' } : {})}
                 />
               ))}

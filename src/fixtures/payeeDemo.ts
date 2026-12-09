@@ -55,7 +55,7 @@ const HISTORY_FULL: readonly [payeeId: string, usdc: number][] = [
 
 /**
  * Amounts are scaled for the deployed demo so the payer wallet can actually
- * pay the batch (D32). Rounded DOWN to cents, so a scaled batch never exceeds
+ * pay the batch (D42). Rounded DOWN to cents, so a scaled batch never exceeds
  * its cap; never below 0.01.
  */
 const scaled = (n: number, scale: number) => Math.max(0.01, Math.floor(n * scale * 100) / 100);

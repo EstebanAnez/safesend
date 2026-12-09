@@ -72,6 +72,16 @@ describe.each(stores)('PayeeStore contract: %s', (_name, make) => {
     expect(await store.claimTransaction(tx)).toBe(false);
   });
 
+  it('lets an alert be answered once, even when two answers race', async () => {
+    const store = make();
+    const results = await Promise.all([
+      store.claimAlertAnswer('alert-tok'),
+      store.claimAlertAnswer('alert-tok'),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await store.claimAlertAnswer('other-tok')).toBe(true);
+  });
+
   it('keeps the audit log in order and records payouts', async () => {
     const store = make();
     await store.reset(DEMO_SEED);
