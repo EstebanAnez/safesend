@@ -100,7 +100,14 @@ export async function answerChangeAlert(
   const problem = checkAlert(found?.alert ?? null, params.now);
   if (problem || !found)
     return fail(problem === 'answered' ? 409 : 400, alertProblemText(problem ?? 'not-found'));
-  const { payee, alert } = found;
+  // One answer per token (D35): without the claim, "me" and "not me" arriving
+  // together could both pass the check, and a "me" saved last would drop the freeze.
+  if (!(await store.claimAlertAnswer(found.alert.token))) {
+    return fail(409, alertProblemText('answered'));
+  }
+  // Re-read after winning the claim, so the answer applies to the latest payee.
+  const payee = (await store.getPayee(params.orgId, found.payee.id)) ?? found.payee;
+  const alert = found.alert;
   await store.savePayee(answerAlert(payee, alert.token, params.answer, params.now));
   await audit(store, {
     orgId: params.orgId,
