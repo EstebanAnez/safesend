@@ -935,6 +935,62 @@ stage-cooling-off` adds a payee and moves it to a new address through the real c
 - **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
   "stops" (a test checks the words).
 
+## D41. Browser wallets, because Coinbase Wallet refuses new accounts on Base Sepolia
+
+**What happened.** In the first real phone test (iPhone, Safari, 2026-12-08), a newly created Coinbase
+Wallet account connected, but signing the verification opened keys.coinbase.com with "This chain is
+not supported. Base Sepolia is not supported." The app received error 4001, which also means "user
+cancelled".
+
+**Root cause, as far as public sources show.** It matches
+[base/account-sdk#363](https://github.com/base/account-sdk/issues/363), open since 2026-07-10 with no
+maintainer reply: accounts created after Coinbase moved new accounts to EIP-7702 are refused on Base
+Sepolia for typed-data signatures, `wallet_sendCalls` and transactions; `personal_sign` still works;
+older accounts still transact. The EIP-7702 explanation is the reporter's reading, not Coinbase's.
+Ruled out: an old SDK (we run `@base-org/account` 2.6.0, the latest, released 2026-10-29), a missing
+chain (wagmi passes `appChainIds: [84532]`), and a documented testnet setting (none found). Base's
+docs now say the SDK's documentation moved to Coinbase Developer Platform as the "Coinbase Wallet
+SDK", same package, and those docs say nothing about testnets. The payer's batch payment uses the
+same popup and `wallet_sendCalls`, so a new Coinbase Wallet payer is very likely refused too.
+
+**Decision: browser wallets first, Coinbase Wallet kept with a note.**
+
+- wagmi's `injected` connector plus EIP-6963 discovery: MetaMask's extension on a laptop, MetaMask
+  mobile's built-in browser on a phone, each listed by its own name (`src/lib/walletOptions.ts`).
+  No new dependency, account or key.
+- Before any signature or payment the wallet is switched to Base Sepolia (and the network added if
+  missing). MetaMask checks the typed data's chain against the active network.
+- Coinbase Wallet stays as an option with a short note linking issue #363 ("accounts created recently
+  are refused on Base Sepolia… older accounts still work"). A failed Coinbase signature now says so.
+- Server verification is unchanged: plain-wallet (EOA) signatures were already verified offline.
+
+**Payment approvals are stated, never assumed.** Before signing, the page asks the wallet
+(`wallet_getCapabilities`, EIP-5792) and says which applies:
+
+- `atomic: supported`: one approval for the whole batch.
+- `atomic: ready`: one approval, after the wallet asks once to upgrade the account to a smart
+  account. MetaMask documents this for Base Sepolia (EIP-7702); the upgrade is optional.
+- Anything else: **one approval per row**, one transaction each. If the payer stops approving
+  partway, what was sent is recorded and the rest is shown as not paid.
+- A declined upgrade (error 5750) sends nothing and offers "Pay with one approval per row instead".
+- viem's automatic fallback (`experimental_fallback`) is no longer used: it triggers on some
+  unrelated errors and not on a declined upgrade, so the approval count could differ from what the
+  page said. One-approval batches use `forceAtomic`.
+
+**Not done, recorded as follow-ups.**
+
+- **Plain-text signatures (`personal_sign`) for Coinbase Wallet vendors**, which #363 reports still
+  work. Deferred: two signature formats double what must be secured and tested, and it would not fix
+  payments. Revisit if Coinbase doesn't fix #363.
+- **WalletConnect** (any phone wallet by QR) is the next slice. It needs a free Reown project ID.
+
+**Tests.** Wallet options (unit). Payment flow: a declined upgrade sends nothing. Pay panel: each mode's
+text, payment disabled until the mode is known, the per-row offer. e2e (desktop and Pixel 7): a mock
+browser wallet that behaves like MetaMask (no accounts until connected, EIP-6963 announcement, signs
+with a throwaway key in the test) verifies a vendor end to end through the page; the "no browser
+wallet" case; the pay panel's three modes. Not yet tested: real MetaMask (laptop and phone), which
+Esteban tests before this is merged.
+
 ## D42. The sample batch fits what the payer can pay
 
 The deployed demo pays real (testnet) USDC, so the sample batch has to fit the payer wallet's

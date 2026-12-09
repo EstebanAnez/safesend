@@ -6,15 +6,17 @@ import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Link, Text } from '@coinbase/cds-web/typography';
 import { formatUnits, getAddress, isAddress } from 'viem';
 import type { Address, Hex } from 'viem';
-import { useBaseAccount } from '@/hooks/useBaseAccount';
+import { useWallet } from '@/hooks/useWallet';
 import { usePayBatch } from '@/hooks/usePayBatch';
 import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
 import { formatUsdc } from '@/lib/amount';
 import type { FreshCheck, PayRow } from '@/payee/execute';
+import type { PayMode } from '@/payee/payFlow';
 import type { CheckResultJson, ExecutionJson } from '@/payee/views';
 import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import type { BatchRow } from './PayoutRowCard';
+import { WalletPicker } from './WalletPicker';
 
 type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -39,20 +41,39 @@ const wire = (r: PayRow) => ({
   amount: formatUnits(r.amount, 6),
 });
 
-const STATUS_TEXT = {
-  checking: 'Checking every row again before anything is signed…',
-  signing: 'Approve the payment in your Base Account window.',
-  confirming: 'Sent. Waiting for Base Sepolia to confirm it…',
-  recording: 'Confirmed. Reading the transaction and recording what it paid…',
-} as const;
+const statusText = (
+  kind: 'checking' | 'signing' | 'confirming' | 'recording',
+  mode: PayMode | null,
+  n: number,
+) =>
+  ({
+    checking: 'Checking every row again before anything is signed…',
+    signing:
+      mode === 'per-row'
+        ? `Approve each payment in your wallet: ${n} approval${n === 1 ? '' : 's'}, one per row.`
+        : 'Approve the payment in your wallet.',
+    confirming: 'Sent. Waiting for Base Sepolia to confirm it…',
+    recording: 'Confirmed. Reading the transaction and recording what it paid…',
+  })[kind];
+
+/** What the payer will be asked to approve, stated before signing (D41). Never assumed. */
+function modeText(mode: PayMode | null, n: number): string {
+  if (mode === 'one-approval') return 'Your wallet pays every row in one approval.';
+  if (mode === 'one-approval-after-upgrade')
+    return 'Your wallet pays every row in one approval, after it asks once to upgrade this account to a smart account.';
+  if (mode === 'per-row')
+    return `This wallet can’t batch payments here, so it asks for one approval per row (${n} approval${n === 1 ? '' : 's'}).`;
+  return 'Checking how this wallet approves payments…';
+}
 
 /**
- * Pays the allowed rows from the payer's Base Account in one approval (D31).
+ * Pays the allowed rows from the payer's wallet (D31): in one approval when the
+ * wallet can batch, otherwise one approval per row (D41).
  * Testnet only. Every row is checked again immediately before signing, and
  * what counts as paid is what the server reads from the chain.
  */
 export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: PayPanelProps) {
-  const wallet = useBaseAccount();
+  const wallet = useWallet();
 
   const payRows: PayRow[] = useMemo(
     () =>
@@ -91,7 +112,7 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
     [recordExecution],
   );
 
-  const { phase, pay, reset } = usePayBatch({ payer, recheck, record });
+  const { phase, pay, reset, mode, switchToPerRow } = usePayBatch({ payer, recheck, record });
   const busy =
     phase.kind === 'checking' ||
     phase.kind === 'signing' ||
@@ -121,9 +142,9 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
         Pay the allowed rows
       </Text>
       <Text as="p" font="body" color="fgMuted">
-        {payRows.length} row{payRows.length === 1 ? '' : 's'}, {formatUsdc(total)} USDC, in one
-        approval from the payer wallet {displayAddress(payer)} on Base Sepolia (testnet USDC). Every
-        row is checked again just before you sign.
+        {payRows.length} row{payRows.length === 1 ? '' : 's'}, {formatUsdc(total)} USDC, from the
+        payer wallet {displayAddress(payer)} on Base Sepolia (testnet USDC). Every row is checked
+        again just before you sign.
       </Text>
 
       {wallet.address ? (
@@ -139,15 +160,17 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
           </Button>
         </HStack>
       ) : (
-        <Box>
-          <Button
-            variant="secondary"
-            onClick={() => void wallet.connectWallet()}
-            loading={wallet.connecting}
-          >
-            Connect the payer wallet
-          </Button>
-        </Box>
+        <WalletPicker
+          options={wallet.options}
+          onConnect={(uid) => void wallet.connectWallet(uid)}
+          connecting={wallet.connecting}
+        />
+      )}
+
+      {wallet.address && !wrongWallet && (
+        <Text as="p" font="label2">
+          {modeText(mode, payRows.length)}
+        </Text>
       )}
 
       {wrongWallet && (
@@ -160,7 +183,7 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
         <Box>
           <Button
             onClick={() => void start()}
-            disabled={!wallet.address || wrongWallet || payRows.length === 0 || busy}
+            disabled={!wallet.address || wrongWallet || !mode || payRows.length === 0 || busy}
             loading={busy}
           >
             {`Pay ${payRows.length} row${payRows.length === 1 ? '' : 's'} (${formatUsdc(total)} USDC)`}
@@ -171,7 +194,7 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
       <div role="status">
         {busy && (
           <Text as="p" font="label2">
-            {STATUS_TEXT[phase.kind]}
+            {statusText(phase.kind, mode, payRows.length)}
           </Text>
         )}
       </div>
@@ -194,9 +217,18 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
       )}
 
       {phase.kind === 'failed' && (
-        <Text as="p" font="label2" color="fgNegative" role="alert">
-          {phase.message}
-        </Text>
+        <VStack gap={1}>
+          <Text as="p" font="label2" color="fgNegative" role="alert">
+            {phase.message}
+          </Text>
+          {phase.offerPerRow && (
+            <Box>
+              <Button variant="secondary" onClick={switchToPerRow}>
+                Pay with one approval per row instead
+              </Button>
+            </Box>
+          )}
+        </VStack>
       )}
 
       {phase.kind === 'done' && (

@@ -14,6 +14,9 @@ export const test = base.extend({
     page.goto = async (...args: Parameters<typeof goto>) => {
       const response = await goto(...args);
       await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+      // The page itself can hydrate after the root layout (D19 follow-up):
+      // interactive roots carry data-awaits-hydration until their effects run.
+      await page.waitForFunction(() => !document.querySelector('[data-awaits-hydration]'));
       return response;
     };
     await provide(page);

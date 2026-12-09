@@ -9,10 +9,11 @@ import { useVerifyInvite } from '@/hooks/useVerifyInvite';
 import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
+import { WalletPicker } from './WalletPicker';
 
 /** The payee's side: connect a wallet and sign a free message (D26). */
 export function VerifyFlow({ token }: { token: string }) {
-  const { invite, step, address, connectWallet, signAndSubmit, disconnect } =
+  const { invite, step, address, connectWallet, signAndSubmit, disconnect, walletOptions } =
     useVerifyInvite(token);
 
   if (invite.status === 'loading' || invite.status === 'idle') {
@@ -103,13 +104,11 @@ export function VerifyFlow({ token }: { token: string }) {
                 </Button>
               </HStack>
             ) : (
-              <Button
-                block
-                onClick={() => void connectWallet()}
-                loading={step.kind === 'connecting'}
-              >
-                Connect a Coinbase smart wallet (Base Account)
-              </Button>
+              <WalletPicker
+                options={walletOptions}
+                onConnect={(uid) => void connectWallet(uid)}
+                connecting={step.kind === 'connecting'}
+              />
             )}
             {wrongWallet && inv.expectedAddress && (
               <Text as="p" font="label2" color="fgNegative" role="alert">

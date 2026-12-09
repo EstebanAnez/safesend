@@ -1,15 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@coinbase/cds-web/buttons';
-import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
+import { HStack, VStack } from '@coinbase/cds-web/layout';
 import { Text } from '@coinbase/cds-web/typography';
 import type { Address } from 'viem';
 import type { AdminResult, AttestationPlanJson } from '@/hooks/usePayeeAdmin';
-import { useBaseAccount } from '@/hooks/useBaseAccount';
 import { usePublishAttestation } from '@/hooks/usePublishAttestation';
+import { useWallet } from '@/hooks/useWallet';
 import type { PublishPhase } from '@/hooks/usePublishAttestation';
 import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
+import { WalletPicker } from './WalletPicker';
 
 export interface PublishPanelProps {
   /** publish: stamp the verified wallet. revoke: withdraw the stamp of an address no longer used. */
@@ -38,7 +40,8 @@ const STATUS_TEXT: Partial<Record<PublishPhase['kind'], string>> = {
 export function PublishPanel(props: PublishPanelProps) {
   const { mode, payeeName, verifiedAddress, payer, plan, record, onDone, onCancel } = props;
   const revoke = mode === 'revoke';
-  const wallet = useBaseAccount();
+  const wallet = useWallet();
+  const [chainError, setChainError] = useState<string | null>(null);
   const { phase, publish } = usePublishAttestation({ plan, record });
   const busy = ['preparing', 'confirm-in-wallet', 'waiting', 'recording'].includes(phase.kind);
   const wrongWallet = Boolean(wallet.address && !sameAddress(wallet.address, payer));
@@ -89,15 +92,18 @@ export function PublishPanel(props: PublishPanelProps) {
           </Button>
         </HStack>
       ) : (
-        <Box>
-          <Button
-            variant="secondary"
-            onClick={() => void wallet.connectWallet()}
-            loading={wallet.connecting}
-          >
-            Connect the payer wallet
-          </Button>
-        </Box>
+        <WalletPicker
+          options={wallet.options}
+          onConnect={(uid) => void wallet.connectWallet(uid)}
+          connecting={wallet.connecting}
+          purpose="as the payer"
+        />
+      )}
+
+      {chainError && (
+        <Text as="p" font="label2" color="fgNegative" role="alert">
+          {chainError}
+        </Text>
       )}
 
       {wrongWallet && (
@@ -109,7 +115,12 @@ export function PublishPanel(props: PublishPanelProps) {
       {phase.kind !== 'done' && (
         <HStack gap={1}>
           <Button
-            onClick={() => void publish()}
+            onClick={async () => {
+              // The stamp goes on Base Sepolia, so the wallet must be there first (D41).
+              const problem = await wallet.ensureChain();
+              setChainError(problem);
+              if (!problem) void publish();
+            }}
             disabled={!wallet.address || wrongWallet || busy}
             loading={busy}
           >
@@ -124,9 +135,10 @@ export function PublishPanel(props: PublishPanelProps) {
       <div role="status">
         {phase.kind === 'confirm-in-wallet' && (
           <Text as="p" font="label2">
-            Approve it in your wallet.
+            Approve it in your wallet. Some wallets (MetaMask on Base Sepolia) first ask to upgrade
+            this account to a smart account.
             {phase.registersSchema
-              ? ' This first stamp also registers SafeSend’s attestation format, once.'
+              ? ' This first stamp also registers SafeSend’s attestation format, once, so a wallet that can’t batch asks for two approvals.'
               : ''}
           </Text>
         )}

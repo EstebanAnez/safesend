@@ -100,7 +100,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     title: 'Pay the allowed rows',
     href: '/business/payouts',
     doThis: [
-      'Connect the payer wallet and click “Pay N rows”. Only the allowed rows are in it.',
+      'Connect the payer wallet (MetaMask or Coinbase Wallet). The page says how many approvals it will ask for. Click “Pay N rows”: only the allowed rows are in it.',
       'Approve in the wallet, then open the payment on the block explorer.',
     ],
     say: [

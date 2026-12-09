@@ -53,6 +53,9 @@ test.describe('dark mode', () => {
   test.use({ colorScheme: 'dark' });
 
   test('follows the OS setting and passes axe in every main state', async ({ page }) => {
+    // Three full axe scans plus a BLOCK and a history outage: under a loaded CI
+    // machine this alone can pass 30 s, so it gets its own budget.
+    test.setTimeout(60_000);
     await page.goto('/demo/dust-poisoning');
     await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
     await page.getByRole('button', { name: /Show details of the suspected lookalike/ }).click();

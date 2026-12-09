@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PayPhase } from '@/payee/payFlow';
+import type { PayMode, PayPhase } from '@/payee/payFlow';
 import { a } from '@/test/builders';
 import { renderWithTheme } from '@/test/render';
 import { PayPanel } from './PayPanel';
@@ -12,18 +12,25 @@ const OTHER = a('9999900000000000000000000000000000011111');
 
 const wallet = {
   address: undefined as `0x${string}` | undefined,
+  kind: null,
+  options: [
+    { uid: 'mm', label: 'MetaMask', kind: 'browser' as const },
+    { uid: 'cb', label: 'Coinbase Wallet', kind: 'coinbase' as const },
+  ],
   connecting: false,
   connectWallet: vi.fn(async () => null),
   disconnect: vi.fn(),
+  ensureChain: vi.fn(),
   signTypedData: vi.fn(),
 };
 const batch = {
   phase: { kind: 'idle' } as PayPhase,
   pay: vi.fn(async (): Promise<PayPhase> => ({ kind: 'idle' })),
   reset: vi.fn(),
-  address: undefined,
+  mode: 'one-approval' as PayMode | null,
+  switchToPerRow: vi.fn(),
 };
-vi.mock('@/hooks/useBaseAccount', () => ({ useBaseAccount: () => wallet }));
+vi.mock('@/hooks/useWallet', () => ({ useWallet: () => wallet }));
 vi.mock('@/hooks/usePayBatch', () => ({ usePayBatch: () => batch }));
 
 const rows: BatchRow[] = [
@@ -64,13 +71,19 @@ const payButton = () => screen.getByRole('button', { name: /Pay 2 rows \(1,460 U
 beforeEach(() => {
   wallet.address = undefined;
   batch.phase = { kind: 'idle' };
+  batch.mode = 'one-approval';
   batch.pay.mockReset();
 });
 
 describe('PayPanel (D31)', () => {
   it('asks for the payer wallet before paying', () => {
     setup();
-    expect(screen.getByRole('button', { name: 'Connect the payer wallet' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect MetaMask' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect Coinbase Wallet' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Coinbase issue #363' })).toHaveAttribute(
+      'href',
+      'https://github.com/base/account-sdk/issues/363',
+    );
     expect(payButton()).toBeDisabled();
   });
 
@@ -136,5 +149,34 @@ describe('PayPanel (D31)', () => {
       'href',
       'https://x/tx/0xabcdef1234',
     );
+  });
+
+  it.each<[PayMode, RegExp]>([
+    ['one-approval', /pays every row in one approval\.$/],
+    ['one-approval-after-upgrade', /after it asks once to upgrade this account to a smart account/],
+    ['per-row', /one approval per row \(2 approvals\)/],
+  ])('states the approval mode before signing: %s', (mode, text) => {
+    wallet.address = PAYER;
+    batch.mode = mode;
+    setup();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    if (mode === 'per-row') expect(screen.queryByText(/in one approval/)).toBeNull();
+  });
+
+  it('waits to know the approval mode before allowing payment', () => {
+    wallet.address = PAYER;
+    batch.mode = null;
+    setup();
+    expect(payButton()).toBeDisabled();
+  });
+
+  it('after a declined upgrade, offers one approval per row', async () => {
+    wallet.address = PAYER;
+    batch.phase = { kind: 'failed', message: 'Nothing was paid.', offerPerRow: true };
+    setup();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Pay with one approval per row instead' }),
+    );
+    expect(batch.switchToPerRow).toHaveBeenCalled();
   });
 });

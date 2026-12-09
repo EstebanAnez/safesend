@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
-import { useBaseAccount } from '@/hooks/useBaseAccount';
+import { useWallet } from '@/hooks/useWallet';
 import { verificationTypedData } from '@/payee/eip712';
 import type { InviteView, PayeeView } from '@/payee/views';
 
@@ -19,10 +19,14 @@ export type VerifyStep =
   | { kind: 'done'; payee: PayeeView }
   | { kind: 'error'; message: string };
 
+/** Shown after a failed Coinbase Wallet signature (base/account-sdk#363, D41). */
+const COINBASE_HINT =
+  ' If Coinbase Wallet said Base Sepolia is not supported, that is a known Coinbase issue for new accounts: use a browser wallet such as MetaMask instead.';
+
 export function useVerifyInvite(token: string) {
   const [invite, setInvite] = useState<AsyncState<InviteView>>({ status: 'loading' });
   const [step, setStep] = useState<VerifyStep>({ kind: 'idle' });
-  const wallet = useBaseAccount();
+  const wallet = useWallet();
   const { address } = wallet;
 
   useEffect(() => {
@@ -46,11 +50,14 @@ export function useVerifyInvite(token: string) {
     };
   }, [token]);
 
-  const connectWallet = useCallback(async () => {
-    setStep({ kind: 'connecting' });
-    const problem = await wallet.connectWallet();
-    setStep(problem ? { kind: 'error', message: problem } : { kind: 'idle' });
-  }, [wallet]);
+  const connectWallet = useCallback(
+    async (uid: string) => {
+      setStep({ kind: 'connecting' });
+      const problem = await wallet.connectWallet(uid);
+      setStep(problem ? { kind: 'error', message: problem } : { kind: 'idle' });
+    },
+    [wallet],
+  );
 
   const signAndSubmit = useCallback(async () => {
     if (invite.status !== 'success' || !address) return;
@@ -62,7 +69,9 @@ export function useVerifyInvite(token: string) {
     if (!signature) {
       return setStep({
         kind: 'error',
-        message: 'The signature was cancelled or failed. Nothing was sent.',
+        message:
+          'The signature was cancelled or failed. Nothing was sent.' +
+          (wallet.kind === 'coinbase' ? COINBASE_HINT : ''),
       });
     }
     setStep({ kind: 'submitting' });
@@ -87,5 +96,13 @@ export function useVerifyInvite(token: string) {
     }
   }, [invite, address, wallet, token]);
 
-  return { invite, step, address, connectWallet, signAndSubmit, disconnect: wallet.disconnect };
+  return {
+    invite,
+    step,
+    address,
+    connectWallet,
+    signAndSubmit,
+    disconnect: wallet.disconnect,
+    walletOptions: wallet.options,
+  };
 }

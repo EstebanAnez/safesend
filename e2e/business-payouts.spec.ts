@@ -21,7 +21,7 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   // Paying (D31): only the allowed rows, only from the payer wallet. Nothing is
   // connected or sent in e2e; the wallet SDK loads only now.
   const pay = page.getByRole('region', { name: 'Pay the allowed rows' });
-  await expect(pay.getByRole('button', { name: 'Connect the payer wallet' })).toBeVisible();
+  await expect(pay.getByRole('button', { name: 'Connect Coinbase Wallet' })).toBeVisible();
   await expect(pay.getByRole('button', { name: /^Pay 3 rows/ })).toBeDisabled();
   await axe(page);
 

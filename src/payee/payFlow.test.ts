@@ -2,7 +2,7 @@ import type { Address, Hex } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { a } from '@/test/builders';
 import type { PayRow } from './execute';
-import { executePayment } from './payFlow';
+import { UpgradeRejectedError, executePayment } from './payFlow';
 import type { PayDeps, PayPhase } from './payFlow';
 
 const PAYER = a('d4a1e0b6c2f39a7845e1d0c3b9f27a6e5c4d8b19');
@@ -98,6 +98,17 @@ describe('executePayment (D31)', () => {
       kind: 'failed',
       message: expect.stringMatching(/Nothing was paid/),
     });
+  });
+
+  it('a declined smart-account upgrade sends nothing and offers one approval per row', async () => {
+    const { d } = deps({
+      sendCalls: async () => {
+        throw new UpgradeRejectedError();
+      },
+    });
+    const end = await executePayment(rows, PAYER, d);
+    expect(end).toMatchObject({ kind: 'failed', offerPerRow: true });
+    expect(end.kind === 'failed' && end.message).toMatch(/Nothing was paid/);
   });
 
   it('a timeout after sending warns against paying twice', async () => {

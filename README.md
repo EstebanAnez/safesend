@@ -8,8 +8,8 @@ An email can say "we changed our wallet", but it can't produce a signature from 
 previously verified address. SafeSend requires that signature for any address change.
 
 > **Testnet prototype.** Base Sepolia only, one fictional demo organization, synthetic data. Nothing
-> on the live site moves real money. Paying the allowed rows (testnet USDC, one approval) is built
-> and tested against mocks; it has not yet made its first onchain payment.
+> on the live site moves real money. Paying the allowed rows (testnet USDC) is built and tested
+> against mocks; it has not yet made its first onchain payment.
 
 **Live:** [safesend-one.vercel.app/business](https://safesend-one.vercel.app/business) (Payee
 Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it builds on).
@@ -38,9 +38,12 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
 ## What Payee Check does
 
 1. **Verify each payee once.** A link or QR code; the payee connects a wallet on their phone and signs
-   a free EIP-712 message, with no transaction. Smart wallets work too, including a Coinbase smart
-   wallet created minutes earlier and never deployed (ERC-6492). A name never makes an address
-   trusted on its own.
+   a free EIP-712 message, with no transaction. Browser wallets such as MetaMask work (on a phone,
+   inside MetaMask's built-in browser). Smart-wallet signatures verify too, including undeployed ones
+   (ERC-6492, checked against Base Sepolia). Coinbase Wallet is offered, but Coinbase currently
+   refuses recently created accounts on Base Sepolia
+   ([base/account-sdk#363](https://github.com/base/account-sdk/issues/363), D41). A name never makes
+   an address trusted on its own.
 2. **Change an address only with both keys.** The verified wallet approves the new address, then the
    new wallet verifies. A lost wallet has a manual path that needs who confirmed it and how, and it's
    shown as weaker.
@@ -56,24 +59,28 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
-6. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+6. **Pay the allowed rows** in testnet USDC from the payer's wallet, after every row is checked
+   again. How many approvals depends on the wallet, and the page says which before you sign: one
+   approval for the whole batch when the wallet can batch (EIP-5792; MetaMask first asks to upgrade
+   the account to a smart account), otherwise **one approval per row** (D31, D41).
+7. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
    message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
    them (D35). The demo shows the message on the dashboard instead of emailing it.
-7. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
+8. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
    Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
    planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
-8. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
+9. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
    Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
    SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain (the payee is a
    salted hash), but the stamp publicly and permanently links the payer and payee wallets.
-9. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
-   lookalike that copies the first and last characters still looks different at a glance.
-10. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+10. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
+    lookalike that copies the first and last characters still looks different at a glance.
+11. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
     (after a forward check), never next to an unverified address, and never as a reason to trust.
-11. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+12. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
     D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
     holds and blocks, all from the audit log.
-12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+13. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
     D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.
 
 ## How it compares
@@ -223,7 +230,7 @@ Server-only environment variables (none are `NEXT_PUBLIC_`):
 
 Next.js 15 (App Router), React 19, TypeScript (strict), the
 [Coinbase Design System](https://github.com/coinbase/cds) (`@coinbase/cds-web`), viem and wagmi
-with Base Account on Base Sepolia (chain 84532, canonical USDC
+with browser wallets (MetaMask) and Coinbase Wallet on Base Sepolia (chain 84532, canonical USDC
 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`).
 
 ## Project layout
@@ -264,8 +271,9 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 ## Status
 
 Done: the engine, its evaluation and consumer demo; Payee Check verification, address changes, the
-payout check, the API and the audit log. Next: paying the allowed rows on Base Sepolia, shared
-storage for cross-device demos, and the stage demo.
+payout check, the API, the audit log, shared storage, and paying the allowed rows (built; first
+testnet payment pending). Next: WalletConnect, and the stage demo. Known gap: new Coinbase Wallet
+accounts can't sign on Base Sepolia until Coinbase fixes issue #363 (D41).
 
 ## Contributors
 
