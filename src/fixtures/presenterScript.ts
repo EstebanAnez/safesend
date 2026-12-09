@@ -4,6 +4,9 @@
  * a real page and every claim matches the README's sourced numbers.
  */
 
+import type { Hex } from 'viem';
+import { EXPLORER_BASE_URL } from '@/config/chain';
+
 export interface PresenterStep {
   id: string;
   title: string;
@@ -15,117 +18,115 @@ export interface PresenterStep {
   say: readonly string[];
   /** Rehearsal target for this step, in seconds. */
   targetSeconds: number;
+  /** What to do instead if the live part fails on stage. */
+  fallback?: readonly string[];
+}
+
+/**
+ * The whole talk is 6:00 and the slides take 2:00, so the demo can't run past
+ * 4:00. The steps below add up to 3:50. Everything else lives in PRESENTER_QA.
+ */
+export const DEMO_BUDGET_SECONDS = 6 * 60 - 2 * 60;
+
+/** Run these before going on stage, from the terminal (see scripts/presenter.ts). */
+export const PRESENTER_PREP: readonly string[] = [
+  'npm run presenter -- reset',
+  'npm run presenter -- stage-cooling-off',
+  'Keep the new address it prints: you paste it into a payout row in step 3.',
+  'Have the phone on the vendor’s wallet, and the payer wallet funded with testnet USDC.',
+];
+
+/**
+ * A payment made at rehearsal, shown if the live payment stalls on stage.
+ * Set it after the rehearsal run; until then the presenter page says none is
+ * recorded rather than pointing at a made-up hash.
+ */
+export const REHEARSAL_TX_HASH: Hex | null = null;
+
+export function rehearsalTxUrl(hash: Hex | null = REHEARSAL_TX_HASH): string | null {
+  return hash ? `${EXPLORER_BASE_URL}/tx/${hash}` : null;
 }
 
 export const PRESENTER_STEPS: readonly PresenterStep[] = [
   {
-    id: 'problem',
-    title: 'The problem',
-    href: '/business',
-    doThis: ['Open the Payees page and reset the demo so it starts clean.'],
-    say: [
-      'Stablecoin payouts can’t be reversed, and checking the address is on the business.',
-      'Researchers counted about 270 million address-poisoning attacks, with at least $83.8 million lost.',
-      'And a “we changed our wallet” email looks exactly like a real change.',
-    ],
-    targetSeconds: 40,
-  },
-  {
     id: 'verify',
-    title: 'Verify a payee once',
+    title: 'Verify the phone vendor',
     href: '/business',
     doThis: [
-      'Add a payee and open their verification link (or scan the QR code with a phone).',
-      'Connect a wallet and sign. It’s a free message, not a transaction.',
-      'Back on the dashboard, the payee turns Verified.',
+      'Add a payee for the vendor and scan the verification QR code with the phone.',
+      'On the phone, connect the wallet and sign. It’s a free message, not a transaction.',
+      'Back on Payees, the vendor shows Verified.',
     ],
     say: [
-      'The supplier proves the wallet is theirs by signing a message with it.',
-      'From now on, SafeSend knows the exact address this supplier verified.',
-    ],
-    targetSeconds: 75,
-  },
-  {
-    id: 'batch',
-    title: 'Check a payout batch',
-    href: '/business/payouts',
-    doThis: ['Load the sample batch.', 'Check all 8 rows.'],
-    say: [
-      'Every row gets Allow, Hold or Block, with the reason in plain words.',
-      'Allow means the verified supplier at exactly the address they verified.',
-    ],
-    targetSeconds: 40,
-  },
-  {
-    id: 'email',
-    title: 'The “we updated our wallet” email',
-    href: '/business/payouts',
-    doThis: ['Open “Why?” on the Café Yungas row with the emailed wallet.'],
-    say: [
-      'This address came from an email. It isn’t the one Café Yungas verified, so it’s held.',
-      'An email can say “we changed our wallet”, but it can’t produce a signature from the verified wallet. SafeSend requires that signature for any change.',
-    ],
-    targetSeconds: 45,
-  },
-  {
-    id: 'lookalike',
-    title: 'The lookalike',
-    href: '/business/payouts',
-    doThis: [
-      'Open “Why?” on the blocked Textiles Sucre row.',
-      'Point at the character comparison: same start and end, different middle.',
-      'Click “Pay Textiles Sucre SRL at their verified address instead”.',
-    ],
-    say: [
-      'This address copies the first and last characters people check.',
-      'A block has no override. The fix is one click: pay the real supplier.',
+      'Stablecoin payouts can’t be reversed, so the address has to be right before you send.',
+      'The vendor proves the wallet is theirs by signing a message with it. No gas, nothing onchain.',
+      'From now on, SafeSend knows the exact address this vendor verified.',
     ],
     targetSeconds: 60,
   },
   {
-    id: 'amount',
-    title: 'An unusual amount',
+    id: 'batch',
+    title: 'A lookalike in the batch',
     href: '/business/payouts',
     doThis: [
-      'Open “Why?” on the 2,400 USDC “URGENT prepayment” row.',
-      'Release it with an approver’s name and a reason. It stays on Hold.',
-      'Enter a different person as the second approver. Now it’s Allow.',
+      'Load the sample batch and check it.',
+      'Open “Why?” on the blocked Textiles Sucre row: same start and end, different middle.',
+      'Click “Pay Textiles Sucre SRL at their verified address instead”.',
     ],
     say: [
-      'Right address, but about ten times this supplier’s usual payment.',
-      'Only the amount can be released. From 1,000 USDC it takes two different people, so pressuring one employee isn’t enough.',
-    ],
-    targetSeconds: 50,
-  },
-  {
-    id: 'change',
-    title: 'A real address change',
-    href: '/business',
-    doThis: [
-      'On a verified payee, click “Change address” and open the link.',
-      'The old wallet approves the new address, then the new wallet signs.',
-    ],
-    say: [
-      'A genuine change needs both keys: the old wallet approves, the new one verifies.',
-      'A lost wallet has a manual path, and it’s always shown as weaker.',
+      'Every row gets a decision, with the reason in plain words.',
+      'This address copies the first and last characters people check. Do not send: a block has no override.',
+      'The fix is one click: pay the real supplier at the address they verified.',
     ],
     targetSeconds: 50,
   },
   {
     id: 'stolen-phone',
     title: 'If the phone was stolen',
-    href: '/business',
+    href: '/business/payouts',
     doThis: [
-      'On Payouts, check a payment to the payee’s new address: it’s Hold, cooling off for 48 hours.',
-      'Back on Payees, open Messages, follow the “Was this you?” link and tap “No, this wasn’t me”.',
-      'The payee shows “Payouts frozen”.',
+      'Add a row for Salar Components SRL at the new address the stage command printed, and check it: Hold, with the exact time it becomes payable.',
+      'On Payees, open Messages for Salar Components SRL and scan the QR code with the phone.',
+      'On the phone, tap “No, this wasn’t me”. Back on Payees, it shows “Payouts frozen”.',
     ],
     say: [
-      'Two signatures stop an email, but not a thief holding the supplier’s real phone.',
-      'So a new address waits 48 hours, and the supplier is asked “was this you?”. One tap freezes every payout until the business calls them.',
+      'An email alone can’t change the address. A thief holding the supplier’s real phone could, though.',
+      'So a new address waits 48 hours, and the supplier is asked “was this you?”. One tap freezes every payout to them until the business calls.',
     ],
-    targetSeconds: 70,
+    targetSeconds: 50,
   },
+  {
+    id: 'pay',
+    title: 'Pay the allowed rows',
+    href: '/business/payouts',
+    doThis: [
+      'Connect the payer wallet and click “Pay N rows”. Only the allowed rows are in it.',
+      'Approve in the wallet, then open the payment on the block explorer.',
+    ],
+    say: [
+      'Only the rows that passed get paid, and every row is checked again right before the wallet signs.',
+      'That’s a real testnet USDC payment on Base Sepolia.',
+    ],
+    targetSeconds: 50,
+    fallback: [
+      'If the wallet or the network stalls, don’t wait: open the rehearsal payment instead and say it was made at rehearsal.',
+    ],
+  },
+  {
+    id: 'close',
+    title: 'Close honestly',
+    href: '/business',
+    doThis: ['Stay on Payees.'],
+    say: [
+      'This is a testnet prototype on Base Sepolia. Every evaluation number is synthetic.',
+      'It helps a finance team catch a wrong address before it sends. It doesn’t stop every scam.',
+    ],
+    targetSeconds: 20,
+  },
+];
+
+/** Shown only if someone asks: not part of the timed demo. */
+export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds' | 'fallback'>[] = [
   {
     id: 'scan',
     title: 'Scan a real wallet',
@@ -133,9 +134,8 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     doThis: ['Paste any Base Sepolia wallet address and scan it.'],
     say: [
       'The same engine, on a real wallet’s history read from the blockchain.',
-      'It shows who the wallet really paid, and which entries were planted by someone else.',
+      'It shows who the wallet really paid, and which entries look planted.',
     ],
-    targetSeconds: 40,
   },
   {
     id: 'dashboard',
@@ -146,7 +146,29 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'A risk team sees which rule fires most, from the audit log.',
       'These are this demo’s own decisions, not money saved.',
     ],
-    targetSeconds: 25,
+  },
+  {
+    id: 'two-person',
+    title: 'Two-person release',
+    href: '/business/payouts',
+    doThis: [
+      'Open “Why?” on the 2,400 USDC “URGENT prepayment” row.',
+      'Release it with an approver’s name and a reason, then a second, different name.',
+    ],
+    say: [
+      'Right address, but far above this supplier’s usual payment. Only the amount can be released.',
+      'From 1,000 USDC it needs two approvers. Two different names, both logged. This demo doesn’t check who typed them; a real deployment would tie each approval to a signed-in person.',
+    ],
+  },
+  {
+    id: 'eas',
+    title: 'Publish a verification onchain',
+    href: '/business',
+    doThis: ['On a verified payee, open “Publish onchain” and read the panel.'],
+    say: [
+      'A verification can be published as an attestation on Base Sepolia, so other tools can read it.',
+      'It’s public and permanent: it links the payer wallet to the payee wallet, and revoking doesn’t erase it. No names go onchain, only a salted reference only SafeSend can match.',
+    ],
   },
   {
     id: 'audit',
@@ -157,18 +179,6 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'Every verification, change, decision and release is logged with the engine version, and exports to CSV.',
       'Any payout tool can ask the same question before it sends, through one API call.',
     ],
-    targetSeconds: 35,
-  },
-  {
-    id: 'close',
-    title: 'Close honestly',
-    href: '/business',
-    doThis: ['Stay on the dashboard.'],
-    say: [
-      'This is a testnet prototype on Base Sepolia. Every evaluation number is synthetic.',
-      'It helps a finance team catch a wrong address before it sends. It doesn’t stop every scam.',
-    ],
-    targetSeconds: 30,
   },
 ];
 

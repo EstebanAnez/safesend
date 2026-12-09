@@ -705,6 +705,15 @@ serves the same result. Read-only; nothing is signed or sent.
   conservative: it can miss protection, never create false trust. Recognising EIP-3009
   authorizations is a possible follow-up.
 
+- **Its own limits, because a scan spends our RPC quota.** One scan is a Blockscout call plus up to
+  50 receipt reads on `BASE_SEPOLIA_RPC_URL`, the RPC that also confirms payouts. So `/api/scan`
+  doesn't share the vendor limiter: 5 scans a minute per IP, a global cap of 60 fresh scans a
+  minute, and a 60-second cache per address (`src/server/scanGuard.ts`; repeats are served from the
+  cache and don't count against the global cap). The limits live in memory, per server instance:
+  on several serverless instances the effective limits are a small multiple of these. That is
+  enough to stop a casual script from starving payout confirmation; a determined attacker with
+  many IPs is a reason for a separate RPC key, not a stronger in-memory limiter.
+
 **Observed on testnet (2026-12-08, not a measurement):** three busy wallets each had 19 to 27
 planted-looking dust entries and no look-alikes of their real counterparties. Testnet wallets are
 rarely targeted; a staged attack (S15) is the way to show a positive on stage.
@@ -724,8 +733,16 @@ bytes32 signatureHash`, no resolver, revocable. The UID is derived from it, and 
 registers it in the same approval.
 
 - **Recipient:** the verified wallet. **Attester:** the org's payer wallet.
-- **No names onchain.** `payeeRef` is `keccak256("safesend:<orgId>:<payeeId>")`, and the payee's
-  EIP-712 signature appears only as a hash.
+- **No names onchain, and no way back to one.** `payeeRef` is
+  `keccak256(salt ‖ "safesend:<orgId>:<payeeId>")`. Payee ids are slugs of names and the org id is
+  public, so without the salt anyone could hash guessed names and match them. The salt is 32 random
+  bytes the server makes the first time a payee is published, stores with the payee, and never
+  returns in a public view. Stamps of the same payee share the salt, so they can be linked to each
+  other (old and new wallet after a change), but not to a name. The payee's EIP-712 signature
+  appears only as a hash.
+- **Public and permanent.** A stamp publicly links the payer wallet to the payee wallet for anyone
+  to see. Revoking marks it withdrawn; the record and the link stay onchain. The Publish panel says
+  so before the payer signs.
 - **Only signature verifications** can be published. A manual re-verification or seeded demo data
   can't claim the payee proved control of the wallet.
 
@@ -770,7 +787,8 @@ had**, a channel the attacker doesn't control.
   The tokens come from a passcode route, and the alert link is rate-limited like an invite.
 - **Data.** `Payee.alerts` and `Payee.frozen` are stored with the payee (no new store methods).
   Alerts expire after 7 days and take one answer.
-- **Audit.** Alert sent, confirmed, reported and unfrozen are all logged.
+- **Audit.** Alert queued (demo outbox, nothing is sent), confirmed, reported and unfrozen are all
+  logged.
 
 **Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
 demo. An alert on first verification isn't sent, since there is no previous address to protect.
@@ -778,8 +796,8 @@ demo. An alert on first verification isn't sent, since there is no previous addr
 ## D36. A visual fingerprint for every address
 
 **Rule.** Next to a full address, SafeSend shows a row of 8 colored cells derived from
-`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 10 CDS spectrum hues ×
-3 shades per cell, about 6.6 × 10¹¹ combinations. It appears in the lookalike comparison (candidate
+`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 4 CDS spectrum hues
+(blue, indigo, purple, pink) × 3 shades per cell, about 4.3 × 10⁸ combinations. It appears in the lookalike comparison (candidate
 and verified address), the payee list (verified address) and each payout row.
 
 **Why.** A lookalike is built to match the characters people check: the first and last few. Its
@@ -794,6 +812,14 @@ same reason.
 - **Not collision-proof.** An attacker could grind for a partial color match, but matching both
   ends of the text and 8 cells at once is far harder than matching the ends alone. We make no
   claim that it stops anything; it is an extra cue.
+- **No status colors.** Green, red, yellow, orange and chartreuse mean Allow, Warn or Block
+  elsewhere, and teal is the brand, so the fingerprint never uses them: a mostly green row on a
+  blocked payout must not read as "safe". This costs combinations (about 4.3 × 10⁸, down from
+  6.6 × 10¹¹), which is fine for a recognition aid; people tell hues apart, not 30 shades.
+- **Visible in both color schemes.** The lightest shade is under 3:1 against the page in light and
+  dark mode, so those cells get a 1 px border in the same hue's darkest shade used (5.4:1 or more).
+  `AddressFingerprint.test.ts` checks every cell or its border against white, the brand surface,
+  the CDS dark background and brand ink.
 - **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
   same address get the same fingerprint.
 
@@ -847,8 +873,8 @@ with its reason codes; the dashboard makes it readable at a glance.
 ## D39. Basenames, display only
 
 **Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
-the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(its Basename)". It is
-never shown for an unverified address, never makes an address trusted, and never changes a
+the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(name chosen by the wallet
+owner)", because the owner picked it and nobody vetted it. It is never shown for an unverified address, never makes an address trusted, and never changes a
 decision.
 
 **Why display only.** Anyone can register a Basename, including one that reads like a supplier's
@@ -882,21 +908,29 @@ only after a payee verifies with a wallet that has a primary `basetest.eth` name
 ## D40. Presenter mode for the stage demo
 
 **Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
-twelve steps, each with the page to open, what to click and what to say, plus a rehearsal timer with
-a target per step (9:20 in all). The presenter keeps it on their own screen and opens each step's
-page in another tab or on the projector. The arrow keys move between steps (never while typing in
-a field), and it carries the presenter bar, so the passcode and **Reset demo** are on the same
-screen.
+five timed steps, each with the page to open, what to click and what to say, plus a rehearsal timer
+with a target per step. The talk is 6:00 with 2:00 of slides, so the demo has at most 4:00; the
+steps add up to 3:50 (verify the phone vendor 1:00, a lookalike blocked and the real supplier paid
+instead 0:50, the stolen phone 0:50, pay the allowed rows 0:50, close 0:20). The wallet scan, the
+risk dashboard, the two-person release, publishing onchain and the audit log are a **Q&A only**
+list. The presenter keeps it on their own screen and opens each step's page in another tab or on
+the projector. The arrow keys move between steps (never while typing in a field), and it carries
+the presenter bar, so the passcode and **Reset demo** are on the same screen.
 
-**Why.** A live demo in front of reviewers has one chance. A written track keeps the story in
-order (problem, verify, batch, the emailed wallet, the lookalike, the amount, a real change, a
-stolen phone, a wallet scan, the dashboard, the log, an honest close), keeps every claim the one
-the docs can back, and makes rehearsal measurable.
+**Why.** A live demo in front of reviewers has one chance, and six minutes leaves room for one
+story: verify, catch a lookalike, survive a stolen phone, pay. A written track keeps every claim
+the one the docs can back and makes rehearsal measurable. Everything else waits for a question.
 
+- **Staged before the talk:** `npm run presenter -- reset`, then `npm run presenter --
+stage-cooling-off` adds a payee and moves it to a new address through the real change flow, so
+  it is cooling off when the stolen-phone step starts. It uses two throwaway keys held in memory
+  for that run and signs EIP-712 messages only: no transaction, nothing onchain. The "Was this
+  you?" link is shown as a QR code in the payee's **Messages**, for the phone to scan.
+- **Fallback:** the payment step has an "If it fails" note. If the wallet or network stalls, the
+  presenter opens a payment made at rehearsal (`REHEARSAL_TX_HASH`); until one is recorded the page
+  says so instead of linking a made-up hash.
 - **The script is data** (`src/fixtures/presenterScript.ts`), and a test checks that every step's
-  page exists and that every figure it says out loud ("270 million", "$83.8 million") appears in
-  the README, where it is sourced. A renamed page or an unsourced number fails CI.
+  page (Q&A included) exists and that any figure it says out loud appears in the README, where it
+  is sourced. A renamed page or an unsourced number fails CI.
 - **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
-  "stops".
-- **Covers every feature:** the stolen-phone story (cooling-off and "Was this you?"), two
-  approvers on the unusual amount, the wallet scan and the risk dashboard each have a step.
+  "stops" (a test checks the words).

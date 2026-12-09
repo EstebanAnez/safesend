@@ -90,7 +90,7 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basen
             </HStack>
             {basename && (
               <Text as="p" font="label2" color="fgMuted">
-                {basename} (its Basename)
+                {basename} (name chosen by the wallet owner)
               </Text>
             )}
             {lead && (
@@ -225,7 +225,7 @@ function ReleaseForm({
         Only the amount can be released, and it’s logged with your name and reason. The address
         checks still apply.
         {needsTwo
-          ? ` This is ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more, so a second person must approve after you.`
+          ? ` This is ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more, so it needs a second approver after you. Two different names, both logged. This demo doesn’t check who typed them.`
           : ''}
       </Text>
       <TextInput
@@ -282,8 +282,9 @@ function SecondApproverForm({
         Second approval
       </Text>
       <Text as="p" font="label2" color="fgMuted">
-        {first.by} approved this amount: “{first.why}”. A different person must review it and
-        approve too. Both names go in the audit log.
+        {first.by} approved this amount: “{first.why}”. A second approver with a different name
+        completes the release. Two different names, both logged. This demo doesn’t check who typed
+        them.
       </Text>
       <TextInput
         label={`Second approver (payment to ${name})`}

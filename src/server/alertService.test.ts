@@ -72,6 +72,26 @@ describe('alert service (D35)', () => {
     ).toMatchObject({ ok: false, status: 409 });
   });
 
+  it('when "me" and "not me" race on one link, exactly one wins and the payee matches it', async () => {
+    for (let i = 0; i < 20; i++) {
+      const s = await store();
+      const answers = await Promise.all([
+        answerChangeAlert(s, { orgId: org, token: 'tok', answer: 'not-me', now: NOW + 5 }),
+        answerChangeAlert(s, { orgId: org, token: 'tok', answer: 'me', now: NOW + 5 }),
+      ]);
+      const won = answers.filter((r) => r.ok);
+      expect(won).toHaveLength(1);
+      expect(answers.find((r) => !r.ok)).toMatchObject({ status: 409 });
+      const winner = won[0]?.ok ? won[0].value.answer : null;
+      const saved = await s.getPayee(org, 'rosa');
+      expect(Boolean(saved?.frozen)).toBe(winner === 'not-me');
+      const reports = (await s.listAudit(org)).filter((e) =>
+        ['change-reported-by-payee', 'change-confirmed-by-payee'].includes(e.kind),
+      );
+      expect(reports).toHaveLength(1);
+    }
+  });
+
   it('unfreezing needs who and how, and is logged', async () => {
     const s = await store();
     await answerChangeAlert(s, { orgId: org, token: 'tok', answer: 'not-me', now: NOW + 5 });

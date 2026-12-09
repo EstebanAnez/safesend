@@ -11,6 +11,7 @@ import type { AdminResult } from '@/hooks/usePayeeAdmin';
 import { formatTime } from '@/lib/format';
 import type { ChangeAlert } from '@/payee/types';
 import { displayAddress } from '@/risk/names';
+import { QrCode } from './QrCode';
 
 interface Props {
   payeeName: string;
@@ -22,7 +23,7 @@ interface Props {
 /**
  * Demo outbox (D35): in production this message goes by email or SMS to the
  * payee's contact on file. The demo sends nothing; it shows the message here
- * so the presenter can open the link on another phone.
+ * so the presenter can open the link, or scan its QR code, on another phone.
  */
 export function AlertOutbox({ payeeName, origin, load, onClose }: Props) {
   const [alerts, setAlerts] = useState<ChangeAlert[] | null>(null);
@@ -47,7 +48,7 @@ export function AlertOutbox({ payeeName, origin, load, onClose }: Props) {
       </Text>
       <Text as="p" font="body" color="fgMuted">
         Demo outbox: a real deployment would send these by email or SMS to the contact you already
-        had for {payeeName}. Nothing was sent. Open a link to answer as the payee.
+        had for {payeeName}. Nothing was sent. Scan a QR code or open a link to answer as the payee.
       </Text>
       {error && (
         <Text as="p" font="label2" color="fgNegative" role="alert">
@@ -77,6 +78,13 @@ export function AlertOutbox({ payeeName, origin, load, onClose }: Props) {
             </Text>
             . Was this you?
           </Text>
+          {!a.response && (
+            <QrCode
+              value={`${origin}/business/alert/${a.token}`}
+              size={160}
+              label={`QR code: the “Was this you?” link for ${payeeName}`}
+            />
+          )}
           <Link href={`${origin}/business/alert/${a.token}`} openInNewWindow font="label2">
             Open the link as {payeeName}
           </Link>

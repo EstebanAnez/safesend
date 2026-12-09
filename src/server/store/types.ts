@@ -41,6 +41,14 @@ export interface PayeeStore {
    */
   claimTransaction(txHash: string): Promise<boolean>;
 
+  /**
+   * Atomically claim the right to answer a "Was this you?" alert (D35), so a
+   * token is answered once even if "me" and "not me" arrive together. Returns
+   * false if it was already claimed. Tokens are random and single-use, so the
+   * claims don't need a reset.
+   */
+  claimAlertAnswer(token: string): Promise<boolean>;
+
   /** Wipe the org back to its fixtures (the demo reset). */
   reset(seed: DemoSeed): Promise<void>;
 }

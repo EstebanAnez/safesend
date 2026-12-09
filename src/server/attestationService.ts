@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Address, Hex } from 'viem';
 import {
   buildAttestCall,
@@ -10,6 +11,7 @@ import {
   findRevocation,
   PAYEE_SCHEMA_UID,
   publishProblemText,
+  withAttestationSalt,
 } from '@/payee/attestation';
 import type { Call } from '@/payee/attestation';
 import { payeeView } from '@/payee/views';
@@ -51,6 +53,10 @@ export async function planAttestation(
   const problem = checkPublishable(payee);
   if (problem) return fail(400, publishProblemText(problem));
 
+  // The salt is made once per payee and kept, so a retried plan builds the same call.
+  const salted = withAttestationSalt(payee, `0x${randomBytes(32).toString('hex')}`);
+  if (salted !== payee) await store.savePayee(salted);
+
   let registered: boolean;
   try {
     registered = await schema.isRegistered(PAYEE_SCHEMA_UID);
@@ -61,7 +67,7 @@ export async function planAttestation(
     ok: true,
     value: {
       payer: org.payerAddress,
-      calls: [...(registered ? [] : [buildRegisterSchemaCall()]), buildAttestCall(org, payee)],
+      calls: [...(registered ? [] : [buildRegisterSchemaCall()]), buildAttestCall(org, salted)],
       registersSchema: !registered,
     },
   };

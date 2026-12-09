@@ -77,7 +77,8 @@ export const PayeeList = memo(function PayeeList({
                   )}
                   {p.verifiedAddress && basenames.has(p.verifiedAddress.toLowerCase()) && (
                     <Text as="span" font="label2" color="fgMuted">
-                      {basenames.get(p.verifiedAddress.toLowerCase())} (its Basename)
+                      {basenames.get(p.verifiedAddress.toLowerCase())} (name chosen by the wallet
+                      owner)
                     </Text>
                   )}
                   {p.pendingAddress && (
@@ -117,7 +118,9 @@ export const PayeeList = memo(function PayeeList({
                       </>
                     )}
                     {p.alertsWaiting > 0 && (
-                      <Tag colorScheme="gray">“Was this you?” sent, no answer yet</Tag>
+                      <Tag colorScheme="gray">
+                        “Was this you?” queued in the demo outbox, no answer yet
+                      </Tag>
                     )}
                     <Button
                       compact

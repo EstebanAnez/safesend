@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { a, lookalikeOf, SISTER } from '@/test/builders';
-import { addressFingerprint, FINGERPRINT_CELLS } from './fingerprint';
+import {
+  addressFingerprint,
+  FINGERPRINT_CELLS,
+  FINGERPRINT_EXCLUDED_HUES,
+  FINGERPRINT_HUES,
+} from './fingerprint';
 
 const same = (x: ReturnType<typeof addressFingerprint>, y: typeof x) =>
   x.every((c, i) => c.hue === y[i]?.hue && c.step === y[i]?.step);
@@ -33,6 +38,12 @@ describe('addressFingerprint (D36)', () => {
     for (let i = 0; i < 50; i++) {
       for (const c of addressFingerprint(a(i.toString(16).padStart(40, '0')))) hues.add(c.hue);
     }
-    expect(hues.size).toBe(10);
+    expect(hues.size).toBe(FINGERPRINT_HUES.length);
+  });
+
+  it('never uses a status color or the brand color', () => {
+    for (const h of FINGERPRINT_EXCLUDED_HUES) {
+      expect(FINGERPRINT_HUES as readonly string[]).not.toContain(h);
+    }
   });
 });

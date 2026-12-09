@@ -66,10 +66,12 @@ export function PublishPanel(props: PublishPanelProps) {
           </>
         ) : (
           <>
-            This writes a public record (an EAS attestation on Base Sepolia) saying the payer wallet{' '}
-            {displayAddress(payer)} verified {displayAddress(verifiedAddress)}. Anyone can check it
-            without trusting SafeSend. No names go onchain. It costs a little testnet ETH and pays
-            nobody.
+            This writes a public, permanent record (an EAS attestation on Base Sepolia) saying the
+            payer wallet {displayAddress(payer)} verified {displayAddress(verifiedAddress)}. It
+            publicly and permanently links the payer wallet to the payee wallet: anyone can see it,
+            and revoking it later marks it withdrawn but doesn’t erase it. No names go onchain: the
+            payee is referenced by a salted hash only SafeSend can match. It costs a little testnet
+            ETH and pays nobody.
           </>
         )}
       </Text>

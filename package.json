@@ -19,7 +19,8 @@
     "eval": "tsx scripts/eval.ts",
     "eval:check": "tsx scripts/eval.ts --check",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run eval:check",
-    "check:6492": "node --env-file-if-exists=.env.local --import tsx scripts/check-erc6492.ts"
+    "check:6492": "node --env-file-if-exists=.env.local --import tsx scripts/check-erc6492.ts",
+    "presenter": "node --env-file-if-exists=.env.local --import tsx scripts/presenter.ts"
   },
   "dependencies": {
     "@base-org/account": "^2.6.0",

@@ -72,6 +72,12 @@ export interface Payee {
    * say "verified" onchain until the payer revokes them.
    */
   staleAttestations?: { uid: Hex; address: Address; since: number }[];
+  /**
+   * Random 32 bytes, made by the server the first time this payee is published
+   * onchain (D34) and never shown in any public view. It goes into `payeeRef`,
+   * so the onchain reference can't be traced back to the payee's name.
+   */
+  attestationSalt?: Hex;
   createdAt: number;
 }
 
