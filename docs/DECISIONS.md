@@ -908,21 +908,29 @@ only after a payee verifies with a wallet that has a primary `basetest.eth` name
 ## D40. Presenter mode for the stage demo
 
 **Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
-twelve steps, each with the page to open, what to click and what to say, plus a rehearsal timer with
-a target per step (9:20 in all). The presenter keeps it on their own screen and opens each step's
-page in another tab or on the projector. The arrow keys move between steps (never while typing in
-a field), and it carries the presenter bar, so the passcode and **Reset demo** are on the same
-screen.
+five timed steps, each with the page to open, what to click and what to say, plus a rehearsal timer
+with a target per step. The talk is 6:00 with 2:00 of slides, so the demo has at most 4:00; the
+steps add up to 3:50 (verify the phone vendor 1:00, a lookalike blocked and the real supplier paid
+instead 0:50, the stolen phone 0:50, pay the allowed rows 0:50, close 0:20). The wallet scan, the
+risk dashboard, the two-person release, publishing onchain and the audit log are a **Q&A only**
+list. The presenter keeps it on their own screen and opens each step's page in another tab or on
+the projector. The arrow keys move between steps (never while typing in a field), and it carries
+the presenter bar, so the passcode and **Reset demo** are on the same screen.
 
-**Why.** A live demo in front of reviewers has one chance. A written track keeps the story in
-order (problem, verify, batch, the emailed wallet, the lookalike, the amount, a real change, a
-stolen phone, a wallet scan, the dashboard, the log, an honest close), keeps every claim the one
-the docs can back, and makes rehearsal measurable.
+**Why.** A live demo in front of reviewers has one chance, and six minutes leaves room for one
+story: verify, catch a lookalike, survive a stolen phone, pay. A written track keeps every claim
+the one the docs can back and makes rehearsal measurable. Everything else waits for a question.
 
+- **Staged before the talk:** `npm run presenter -- reset`, then `npm run presenter --
+stage-cooling-off` adds a payee and moves it to a new address through the real change flow, so
+  it is cooling off when the stolen-phone step starts. It uses two throwaway keys held in memory
+  for that run and signs EIP-712 messages only: no transaction, nothing onchain. The "Was this
+  you?" link is shown as a QR code in the payee's **Messages**, for the phone to scan.
+- **Fallback:** the payment step has an "If it fails" note. If the wallet or network stalls, the
+  presenter opens a payment made at rehearsal (`REHEARSAL_TX_HASH`); until one is recorded the page
+  says so instead of linking a made-up hash.
 - **The script is data** (`src/fixtures/presenterScript.ts`), and a test checks that every step's
-  page exists and that every figure it says out loud ("270 million", "$83.8 million") appears in
-  the README, where it is sourced. A renamed page or an unsourced number fails CI.
+  page (Q&A included) exists and that any figure it says out loud appears in the README, where it
+  is sourced. A renamed page or an unsourced number fails CI.
 - **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
-  "stops".
-- **Covers every feature:** the stolen-phone story (cooling-off and "Was this you?"), two
-  approvers on the unusual amount, the wallet scan and the risk dashboard each have a step.
+  "stops" (a test checks the words).

@@ -8,8 +8,11 @@ import { Link, Text } from '@coinbase/cds-web/typography';
 import {
   clampStep,
   formatClock,
+  PRESENTER_PREP,
+  PRESENTER_QA,
   PRESENTER_STEPS,
   PRESENTER_TARGET_SECONDS,
+  rehearsalTxUrl,
 } from '@/fixtures/presenterScript';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { PresenterBar } from './PresenterBar';
@@ -63,6 +66,7 @@ export function PresenterMode() {
   }, [admin]);
 
   const behind = elapsed > targetSoFar;
+  const rehearsalUrl = rehearsalTxUrl();
 
   return (
     <VStack gap={3}>
@@ -78,6 +82,19 @@ export function PresenterMode() {
       </VStack>
 
       <PresenterBar passcode={admin.passcode} onPasscode={admin.setPasscode} onReset={reset} />
+
+      <VStack gap={1} as="section" aria-labelledby="prep-heading">
+        <Text as="h2" font="headline" id="prep-heading">
+          Before you start
+        </Text>
+        <VStack as="ol" gap={0.5} paddingStart={3}>
+          {PRESENTER_PREP.map((line) => (
+            <Text as="li" font="body" key={line}>
+              {line}
+            </Text>
+          ))}
+        </VStack>
+      </VStack>
 
       <VStack
         gap={1}
@@ -156,6 +173,27 @@ export function PresenterMode() {
             ))}
           </VStack>
         </VStack>
+        {step.fallback && (
+          <VStack gap={1}>
+            <Text as="h3" font="headline">
+              If it fails
+            </Text>
+            {step.fallback.map((line) => (
+              <Text as="p" font="body" key={line}>
+                {line}
+              </Text>
+            ))}
+            <Text as="p" font="body">
+              {rehearsalUrl ? (
+                <Link href={rehearsalUrl} openInNewWindow>
+                  Open the rehearsal payment on the explorer
+                </Link>
+              ) : (
+                'No rehearsal payment is recorded yet. After the rehearsal run, set REHEARSAL_TX_HASH in src/fixtures/presenterScript.ts.'
+              )}
+            </Text>
+          </VStack>
+        )}
       </VStack>
 
       <HStack gap={1} justifyContent="space-between" flexWrap="wrap">
@@ -194,6 +232,32 @@ export function PresenterMode() {
             </li>
           ))}
         </ol>
+      </VStack>
+
+      <VStack as="section" gap={2} aria-labelledby="qa-heading">
+        <Text as="h2" font="headline" id="qa-heading">
+          Q&amp;A only
+        </Text>
+        <Text as="p" font="body" color="fgMuted">
+          Not in the timed demo. Open one only if someone asks.
+        </Text>
+        {PRESENTER_QA.map((q) => (
+          <VStack key={q.id} gap={1} padding={2} bordered borderRadius={300}>
+            <Text as="h3" font="headline">
+              {q.title}
+            </Text>
+            <Text as="p" font="body">
+              <Link href={q.href} openInNewWindow>
+                Open {q.href} in a new tab
+              </Link>
+            </Text>
+            {[...q.doThis, ...q.say].map((line) => (
+              <Text as="p" font="body" key={line}>
+                {line}
+              </Text>
+            ))}
+          </VStack>
+        ))}
       </VStack>
     </VStack>
   );

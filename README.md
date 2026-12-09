@@ -74,7 +74,7 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
     D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
     holds and blocks, all from the audit log.
 12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
-    D40): the live demo's talk track, step by step, with a rehearsal timer.
+    D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.
 
 ## How it compares
 
