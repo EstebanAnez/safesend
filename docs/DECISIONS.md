@@ -873,8 +873,8 @@ with its reason codes; the dashboard makes it readable at a glance.
 ## D39. Basenames, display only
 
 **Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
-the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(its Basename)". It is
-never shown for an unverified address, never makes an address trusted, and never changes a
+the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(name chosen by the wallet
+owner)", because the owner picked it and nobody vetted it. It is never shown for an unverified address, never makes an address trusted, and never changes a
 decision.
 
 **Why display only.** Anyone can register a Basename, including one that reads like a supplier's

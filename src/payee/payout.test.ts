@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CANONICAL_USDC } from '@/config/chain';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { a, lookalikeOf, USER } from '@/test/builders';
-import { checkPayout, releaseComplete, TWO_PERSON_RELEASE_MIN } from './payout';
+import { checkPayout, releaseComplete, TWO_PERSON_RELEASE_MIN, utcStamp } from './payout';
 import type { PayoutContext } from './payout';
 import type { Org, Payee } from './types';
 
@@ -229,12 +229,20 @@ describe('checkPayout: cooling-off after an address change (D32)', () => {
     expect(early.decision).toBe('HOLD');
     expect(early.reasons[0]?.code).toBe('ADDRESS_COOLING_OFF');
     expect(early.reasons[0]?.explanation).toMatch(/signatures from the old and new wallets/);
-    expect(early.reasons[0]?.explanation).toMatch(/Payable in about 45 hours\.$/);
+    expect(early.reasons[0]?.explanation).toMatch(
+      /Payable from 17 Jan 2027, 08:00 UTC \(in about 45 hours\)\.$/,
+    );
 
     const lastHour = checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS - 1 }));
-    expect(lastHour.reasons[0]?.explanation).toMatch(/about 1 hour\.$/);
+    expect(lastHour.reasons[0]?.explanation).toMatch(/08:00 UTC \(in about 1 hour\)\.$/);
 
     expect(checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS })).decision).toBe('ALLOW');
+  });
+
+  it('states the payable time in UTC, rounded up to the minute', () => {
+    expect(utcStamp(NOW)).toBe('15 Jan 2027, 08:00 UTC');
+    expect(utcStamp(NOW + 1)).toBe('15 Jan 2027, 08:01 UTC');
+    expect(utcStamp(Date.UTC(2027, 1, 3, 23, 59, 30) / 1000)).toBe('4 Feb 2027, 00:00 UTC');
   });
 
   it('applies to a manual re-verification too, and says so', () => {

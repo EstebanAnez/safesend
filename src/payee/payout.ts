@@ -10,6 +10,18 @@ import type { Reason, RiskConfig } from '@/risk/types';
 import { ADDRESS_CHANGE_COOLING_OFF_SECONDS, coolingOffEndsAt } from './continuity';
 import type { Org, Payee, VerificationMethod } from './types';
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * "17 Jan 2027, 08:00 UTC". Rounded up to the minute, so the time shown is never
+ * earlier than when the row actually becomes payable. Pure: no locale, no time zone.
+ */
+export function utcStamp(unixSeconds: number): string {
+  const d = new Date(Math.ceil(unixSeconds / 60) * 60_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()] ?? ''} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
 /**
  * Payout check (docs/DECISIONS.md D25): every payout row gets ALLOW, HOLD or
  * BLOCK, with plain-language reasons.
@@ -249,7 +261,7 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
     return hold(base, {
       code: 'ADDRESS_COOLING_OFF',
       title: `${payee.name}'s address changed recently`,
-      explanation: `This address replaced ${payee.name}'s previous one ${how}. New addresses can be paid ${ADDRESS_CHANGE_COOLING_OFF_SECONDS / 3600} hours after a change, so the real ${payee.name} has time to report a change they didn't make. Payable in about ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}.`,
+      explanation: `This address replaced ${payee.name}'s previous one ${how}. New addresses can be paid ${ADDRESS_CHANGE_COOLING_OFF_SECONDS / 3600} hours after a change, so the real ${payee.name} has time to report a change they didn't make. Payable from ${utcStamp(coolingEnds)} (in about ${hoursLeft} ${hoursLeft === 1 ? 'hour' : 'hours'}).`,
     });
   }
 

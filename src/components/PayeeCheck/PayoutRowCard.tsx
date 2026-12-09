@@ -90,7 +90,7 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basen
             </HStack>
             {basename && (
               <Text as="p" font="label2" color="fgMuted">
-                {basename} (its Basename)
+                {basename} (name chosen by the wallet owner)
               </Text>
             )}
             {lead && (

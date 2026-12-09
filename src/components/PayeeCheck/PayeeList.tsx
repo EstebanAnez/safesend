@@ -77,7 +77,8 @@ export const PayeeList = memo(function PayeeList({
                   )}
                   {p.verifiedAddress && basenames.has(p.verifiedAddress.toLowerCase()) && (
                     <Text as="span" font="label2" color="fgMuted">
-                      {basenames.get(p.verifiedAddress.toLowerCase())} (its Basename)
+                      {basenames.get(p.verifiedAddress.toLowerCase())} (name chosen by the wallet
+                      owner)
                     </Text>
                   )}
                   {p.pendingAddress && (
