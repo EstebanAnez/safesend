@@ -56,6 +56,30 @@ export const safeSendTheme = {
     bgPrimaryWash: 'rgb(24,52,54)',
     bgLinePrimary: rgb(BRAND.aqua),
   },
+  // Illustrations (empty states) in teal and aqua. The green, red and orange parts too:
+  // status colors are only for decisions and risk states (D44).
+  lightIllustrationColor: {
+    ...defaultTheme.lightIllustrationColor,
+    primary: rgb(BRAND.teal),
+    black: rgb(BRAND.ink),
+    gray: rgb(BRAND.border),
+    positive: rgb(BRAND.aqua),
+    negative: rgb(BRAND.inkMuted),
+    accent1: rgb(BRAND.aqua),
+    accent2: rgb(BRAND.tealSoft),
+    accent3: rgb(BRAND.aqua),
+    accent4: rgb(BRAND.tealSoft),
+  },
+  darkIllustrationColor: {
+    ...defaultTheme.darkIllustrationColor,
+    primary: rgb(BRAND.teal),
+    positive: rgb(BRAND.aqua),
+    negative: rgb(BRAND.border),
+    accent1: rgb(BRAND.aqua),
+    accent2: rgb(BRAND.tealSoft),
+    accent3: rgb(BRAND.aqua),
+    accent4: rgb(BRAND.tealSoft),
+  },
   fontFamily: {
     ...defaultTheme.fontFamily,
     display1: display,

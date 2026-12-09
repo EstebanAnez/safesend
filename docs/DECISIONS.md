@@ -554,7 +554,7 @@ From the review of the live demo (2026-11-24).
   payouts. A sample batch shows every outcome: three ALLOW, an amount HOLD, a lookalike BLOCK, an
   emailed "new wallet" HOLD, an unverified payee and an unknown vendor.
 - **Each row shows its decision first, then the reasons on demand.** A lookalike BLOCK reuses the
-  character comparison and the recovery action "Pay [name] at their verified address instead"
+  character comparison and the recovery action "Send to [name] instead"
   (which re-checks the row). An amount HOLD has a release form; nothing else can be released.
 - **Releases can't be smuggled in.** The batch route needs the presenter passcode, and a row that
   carries a release must say who and why (at least 10 characters) and is written to the audit log
@@ -993,3 +993,30 @@ that aren't a send decision (a scan finding, "Cooling off", "Payouts frozen", an
 an old onchain stamp) use `StatusBadge`: the same status colors with their own words, so they
 never borrow a decision's label. The fingerprint palette (D36) already avoids the status hues and
 the brand teal.
+
+## D44. Homepage, header and Block view
+
+**One header for the main pages** (Payouts, Payees, Audit, Risk dashboard, Demo). On a phone the
+links and the color toggle move into a menu built on CDS's `PopoverPanel`, which moves focus in,
+keeps it there, and gives it back on Escape. The current page is bold, underlined and
+`aria-current`, not only colored. Wallet scan, API and Present stay in a small second row. The
+vendor's pages (verify, change, alert) have no links: the payer's dashboard isn't theirs.
+
+**The homepage runs the real policy.** The hero's three decisions and the "Paste any address" check
+both call `src/payee/` in the browser, against the seeded payees: no wallet, no request. A seeded
+payee still says "not signed by the owner" (D43). The lookalike button there says "Use [name]'s
+verified address instead", because that page sends nothing. The hero's badges have no icon, so the
+icon font stays off first paint (D20).
+
+**The two test counts** are written by hand in `src/config/proof.ts` from a real run, with its
+date. The browser count is runs, not tests: each test runs on desktop and on a Pixel 7.
+
+**The Block view.** A blocked payout shows why without a click, and "Send to [name] instead" comes
+right after the comparison. Both addresses are large and never wrap, so each character sits above
+its counterpart, with its fingerprint next to it. Characters that differ are bold and underlined in
+both, and tinted in the suspect one. The heading is "This send is blocked": SafeSend's copy doesn't
+claim to stop anything.
+
+**Status colors** are for decisions and risk states only, always with words, so the Testnet tag is
+gray and the CDS illustrations are recolored through the theme. `applyTheme` also draws them from
+our own bundle instead of Coinbase's CDN.

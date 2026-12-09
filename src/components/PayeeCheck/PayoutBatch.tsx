@@ -19,6 +19,7 @@ import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
 import { parsePayoutCsv } from '@/payee/csv';
 import type { CsvProblem } from '@/payee/csv';
 import type { AmountRelease, PayoutDecision } from '@/payee/payout';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
 import { DECISION_KIND, decisionLabel } from './decisionTag';
 import { PayoutRowCard } from './PayoutRowCard';
@@ -193,7 +194,14 @@ export function PayoutBatch() {
                 Upload a CSV (name, address, amount, memo)
               </Text>
             </label>
-            <input id={fileId} type="file" accept=".csv,text/csv" onChange={onFile} />
+            <input
+              id={fileId}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={onFile}
+              // The browser's own text is black, unreadable in dark mode.
+              style={{ color: 'var(--color-fg)' }}
+            />
           </VStack>
           <Box>
             <Button
@@ -252,9 +260,9 @@ export function PayoutBatch() {
             </HStack>
           )}
           {rows.length === 0 ? (
-            <Text as="p" font="body" color="fgMuted">
-              No rows yet. Upload a CSV, load the sample batch, or add a row.
-            </Text>
+            <EmptyState picture="commerceInvoices" title="No payouts yet">
+              Upload a CSV, load the sample batch, or add a row.
+            </EmptyState>
           ) : (
             <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payout rows">
               {rows.map((row, i) => (

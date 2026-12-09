@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures';
+import { expect, openMenuOnPhone, test } from './fixtures';
 import type { Page } from './fixtures';
 
 const ROSA = '0x9e4b27c1d5a83f60b2e7c94d1a58f3e06b7d2c45';
@@ -54,7 +54,9 @@ test.describe('dark mode', () => {
 
   test('follows the OS setting and passes axe in every main state', async ({ page }) => {
     await page.goto('/demo/dust-poisoning');
+    await openMenuOnPhone(page);
     await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Show details of the suspected lookalike/ }).click();
     await page
       .getByRole('button', { name: /^Sent to Landlord/ })
@@ -67,7 +69,7 @@ test.describe('dark mode', () => {
     await suspicious.getByRole('button', { name: /Use address/ }).click();
     await page.getByLabel('Amount').fill('50');
     await page.getByRole('button', { name: 'Review send' }).click();
-    await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeVisible();
     await axe(page);
 
     // History error state.

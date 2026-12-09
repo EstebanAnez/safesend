@@ -76,7 +76,7 @@ sanctions screening.
    code). The supplier opens it on a phone, connects a wallet and signs. The row turns Verified on
    Carla's screen.
 2. **Run the batch.** Carla uploads the CSV. Most rows are Allow. A lookalike is Block with the
-   comparison and "Pay Textiles Sucre SRL at their verified address instead". An emailed "new
+   comparison and "Send to Textiles Sucre SRL instead". An emailed "new
    wallet" is Hold: "This isn't the address Café Yungas verified. An email can't change this. Ask
    Café Yungas to approve the change from their verified wallet."
 3. **A real address change.** Daniela gets a new wallet. Carla sends a change link; Daniela approves

@@ -1,4 +1,5 @@
 import { test as base } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 export { expect } from '@playwright/test';
 export type { Locator, Page } from '@playwright/test';
@@ -19,3 +20,12 @@ export const test = base.extend({
     await provide(page);
   },
 });
+
+/** On a phone the main links and the color toggle sit behind the Menu button: open it. */
+export async function openMenuOnPhone(page: Page) {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.getByRole('navigation', { name: 'Main' }).waitFor();
+  }
+}

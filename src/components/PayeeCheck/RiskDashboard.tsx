@@ -147,11 +147,11 @@ function StatTile({
 function StopReasons({ summary }: { summary: DecisionSummary }) {
   const theme = useTheme();
   const max = Math.max(1, ...summary.stopReasons.map((r) => r.count));
-  const stopped = summary.counts.HOLD + summary.counts.BLOCK;
+  const heldOrBlocked = summary.counts.HOLD + summary.counts.BLOCK;
   return (
     <VStack gap={1.5} as="section" aria-labelledby="reasons-heading">
       <Text as="h2" font="title3" id="reasons-heading">
-        Why checks were stopped
+        Why checks were held or blocked
       </Text>
       {summary.stopReasons.length === 0 ? (
         <Text as="p" font="body" color="fgMuted">
@@ -171,7 +171,7 @@ function StopReasons({ summary }: { summary: DecisionSummary }) {
                 <Text as="span" font="headline">
                   {r.count}{' '}
                   <Text as="span" font="label2" color="fgMuted">
-                    ({pct(r.count, stopped)})
+                    ({pct(r.count, heldOrBlocked)})
                   </Text>
                 </Text>
               </HStack>
@@ -190,7 +190,7 @@ function StopReasons({ summary }: { summary: DecisionSummary }) {
         </VStack>
       )}
       <Text as="p" font="label2" color="fgMuted">
-        Percentages are of the {stopped} held or blocked checks.
+        Percentages are of the {heldOrBlocked} held or blocked checks.
       </Text>
     </VStack>
   );

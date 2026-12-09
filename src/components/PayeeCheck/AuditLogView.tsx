@@ -2,9 +2,9 @@
 
 import { Button } from '@coinbase/cds-web/buttons';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
-import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
+import { EmptyState, LoadingState } from '@/components/EmptyState/EmptyState';
 import { useAuditLog } from '@/hooks/useAuditLog';
 import { formatTime } from '@/lib/format';
 import { auditToCsv } from '@/payee/auditCsv';
@@ -71,7 +71,7 @@ export function AuditLogView() {
         </Button>
       </HStack>
       {(state.status === 'loading' || state.status === 'idle') && (
-        <Spinner size={2} accessibilityLabel="Loading the audit log" />
+        <LoadingState picture="nuxChecklist" label="Loading the audit log" />
       )}
       {state.status === 'error' && (
         <Text as="p" font="body" role="alert">
@@ -80,9 +80,9 @@ export function AuditLogView() {
       )}
       {state.status === 'success' &&
         (state.data.length === 0 ? (
-          <Text as="p" font="body" color="fgMuted">
-            Nothing logged yet.
-          </Text>
+          <EmptyState picture="nuxChecklist" title="Nothing logged yet">
+            Verify a payee or check a payout, and it shows up here.
+          </EmptyState>
         ) : (
           <VStack
             as="ol"

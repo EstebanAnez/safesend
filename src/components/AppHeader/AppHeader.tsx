@@ -1,22 +1,32 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import NextLink from 'next/link';
-import { Button } from '@coinbase/cds-web/buttons';
 import { HStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { useColorScheme } from '@/app/providers';
 import { Logo } from '@/components/Logo/Logo';
+import { ColorSchemeToggle } from './ColorSchemeToggle';
+import { NavLink } from './NavLink';
+import { MAIN_LINKS } from './navLinks';
+import { PhoneMenu } from './PhoneMenu';
 
-export function AppHeader() {
-  const { colorScheme, toggleColorScheme } = useColorScheme();
-  const nextScheme = colorScheme === 'light' ? 'dark' : 'light';
+interface Props {
+  /** Off on the vendor's pages (verify, change, alert): the payer's links aren't theirs. */
+  nav?: boolean;
+  /** Where the wallet button goes once browser wallets land (D41). */
+  wallet?: ReactNode;
+}
 
+export function AppHeader({ nav = true, wallet }: Props) {
+  const { colorScheme } = useColorScheme();
   return (
     <HStack
       as="header"
       alignItems="center"
       justifyContent="space-between"
-      paddingX={3}
+      gap={2}
+      paddingX={{ base: 2, tablet: 3, desktop: 3 }}
       paddingY={2}
       borderedBottom
     >
@@ -25,19 +35,34 @@ export function AppHeader() {
         <NextLink href="/" style={{ display: 'flex' }}>
           <Logo variant={colorScheme} />
         </NextLink>
-        <Tag colorScheme="yellow">Testnet</Tag>
+        <Tag colorScheme="gray">Testnet</Tag>
       </HStack>
-      {/* Text, not an icon: no icon renders on first paint, so the 275 KB icon font stays off
-          the critical path (docs/DECISIONS.md D20). The visible text is inside the name (WCAG 2.5.3). */}
-      <Button
-        compact
-        variant="secondary"
-        transparent
-        onClick={toggleColorScheme}
-        accessibilityLabel={`Switch to ${nextScheme} mode`}
-      >
-        {nextScheme === 'dark' ? 'Dark mode' : 'Light mode'}
-      </Button>
+      {nav ? (
+        <>
+          <HStack
+            as="nav"
+            aria-label="Main"
+            gap={{ base: 2, desktop: 3 }}
+            alignItems="center"
+            display={{ base: 'none', tablet: 'flex', desktop: 'flex' }}
+          >
+            {MAIN_LINKS.map((l) => (
+              <NavLink key={l.href} {...l} />
+            ))}
+          </HStack>
+          <HStack gap={1} alignItems="center">
+            {wallet}
+            <HStack display={{ base: 'none', tablet: 'flex', desktop: 'flex' }}>
+              <ColorSchemeToggle />
+            </HStack>
+            <HStack display={{ base: 'flex', tablet: 'none', desktop: 'none' }}>
+              <PhoneMenu />
+            </HStack>
+          </HStack>
+        </>
+      ) : (
+        <ColorSchemeToggle />
+      )}
     </HStack>
   );
 }
