@@ -35,7 +35,7 @@ export function DemoVideo({ id }: { id?: string }) {
           // Only layout: scale to the column. No CDS component wraps <video>.
           style={{ display: 'block', width: '100%', height: 'auto' }}
         >
-          {/* MP4 first: smaller than the WebM here (240 vs 290 KB), and plays everywhere. */}
+          {/* MP4 first (340 KB, against 296 for the WebM): it plays everywhere. */}
           <source src="/demo.mp4" type="video/mp4" />
           <source src="/demo.webm" type="video/webm" />
         </video>
