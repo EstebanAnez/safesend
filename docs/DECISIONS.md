@@ -796,8 +796,8 @@ demo. An alert on first verification isn't sent, since there is no previous addr
 ## D36. A visual fingerprint for every address
 
 **Rule.** Next to a full address, SafeSend shows a row of 8 colored cells derived from
-`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 10 CDS spectrum hues ×
-3 shades per cell, about 6.6 × 10¹¹ combinations. It appears in the lookalike comparison (candidate
+`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 4 CDS spectrum hues
+(blue, indigo, purple, pink) × 3 shades per cell, about 4.3 × 10⁸ combinations. It appears in the lookalike comparison (candidate
 and verified address), the payee list (verified address) and each payout row.
 
 **Why.** A lookalike is built to match the characters people check: the first and last few. Its
@@ -812,6 +812,14 @@ same reason.
 - **Not collision-proof.** An attacker could grind for a partial color match, but matching both
   ends of the text and 8 cells at once is far harder than matching the ends alone. We make no
   claim that it stops anything; it is an extra cue.
+- **No status colors.** Green, red, yellow, orange and chartreuse mean Allow, Warn or Block
+  elsewhere, and teal is the brand, so the fingerprint never uses them: a mostly green row on a
+  blocked payout must not read as "safe". This costs combinations (about 4.3 × 10⁸, down from
+  6.6 × 10¹¹), which is fine for a recognition aid; people tell hues apart, not 30 shades.
+- **Visible in both color schemes.** The lightest shade is under 3:1 against the page in light and
+  dark mode, so those cells get a 1 px border in the same hue's darkest shade used (5.4:1 or more).
+  `AddressFingerprint.test.ts` checks every cell or its border against white, the brand surface,
+  the CDS dark background and brand ink.
 - **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
   same address get the same fingerprint.
 

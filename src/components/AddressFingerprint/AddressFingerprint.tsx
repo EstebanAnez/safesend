@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { HStack } from '@coinbase/cds-web/layout';
 import { useTheme } from '@coinbase/cds-web/hooks/useTheme';
 import type { Address } from 'viem';
-import { addressFingerprint } from '@/risk/fingerprint';
+import { addressFingerprint, FINGERPRINT_BORDER_STEP, needsBorder } from '@/risk/fingerprint';
 
 interface Props {
   address: Address;
@@ -29,6 +29,10 @@ export const AddressFingerprint = memo(function AddressFingerprint({ address, si
             width: size,
             height: size,
             backgroundColor: `rgb(${theme.spectrum[`${cell.hue}${cell.step}`]})`,
+            // The lightest step is under 3:1 against the page: outline it in the same hue.
+            boxShadow: needsBorder(cell.step)
+              ? `inset 0 0 0 1px rgb(${theme.spectrum[`${cell.hue}${FINGERPRINT_BORDER_STEP}`]})`
+              : undefined,
           }}
         />
       ))}
