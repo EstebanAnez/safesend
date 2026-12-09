@@ -8,6 +8,8 @@ import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Link, Text } from '@coinbase/cds-web/typography';
 import { formatUsdc } from '@/lib/amount';
+import { TWO_PERSON_RELEASE_MIN } from '@/payee/payout';
+import type { AmountRelease } from '@/payee/payout';
 import type { CheckResultJson, ReasonJson } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
 import { AddressComparison } from '@/components/AddressComparison/AddressComparison';
@@ -20,6 +22,8 @@ export interface BatchRow {
   amount: bigint;
   memo: string;
   result: CheckResultJson | null;
+  /** The approval(s) given in this session, kept for the second approver (D37). */
+  release?: AmountRelease;
 }
 
 interface Props {
@@ -28,7 +32,7 @@ interface Props {
   /** BLOCK recovery: pay the imitated payee at their verified address instead. */
   onRecover: (row: BatchRow) => void;
   /** Amount HOLD only: release with who and why. Returns an error message or null. */
-  onRelease: (row: BatchRow, by: string, why: string) => Promise<string | null>;
+  onRelease: (row: BatchRow, release: AmountRelease) => Promise<string | null>;
   /** Set once the row was paid onchain: the explorer link ('' if unknown). */
   paidLink?: string;
 }
@@ -41,6 +45,10 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Pro
   const tag = r ? DECISION_TAG[r.decision] : null;
   const lead = r?.reasons[0];
   const amountHold = r?.decision === 'HOLD' && lead?.code === 'AMOUNT_UNUSUAL';
+  const firstApproval =
+    r?.decision === 'HOLD' && lead?.code === 'AMOUNT_NEEDS_SECOND_APPROVER'
+      ? row.release
+      : undefined;
 
   return (
     <Box
@@ -123,7 +131,18 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Pro
                 </Text>
               )}
               {amountHold && (
-                <ReleaseForm name={row.name} onRelease={(by, why) => onRelease(row, by, why)} />
+                <ReleaseForm
+                  name={row.name}
+                  needsTwo={row.amount >= TWO_PERSON_RELEASE_MIN}
+                  onRelease={(by, why) => onRelease(row, { by, why })}
+                />
+              )}
+              {firstApproval && (
+                <SecondApproverForm
+                  name={row.name}
+                  first={firstApproval}
+                  onApprove={(secondBy) => onRelease(row, { ...firstApproval, secondBy })}
+                />
               )}
             </VStack>
           )}
@@ -172,9 +191,11 @@ function ReasonView({ reason }: { reason: ReasonJson }) {
 
 function ReleaseForm({
   name,
+  needsTwo,
   onRelease,
 }: {
   name: string;
+  needsTwo: boolean;
   onRelease: (by: string, why: string) => Promise<string | null>;
 }) {
   const [by, setBy] = useState('');
@@ -189,6 +210,9 @@ function ReleaseForm({
       <Text as="p" font="label2" color="fgMuted">
         Only the amount can be released, and it’s logged with your name and reason. The address
         checks still apply.
+        {needsTwo
+          ? ` This is ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more, so a second person must approve after you.`
+          : ''}
       </Text>
       <TextInput
         label={`Approved by (payment to ${name})`}
@@ -219,6 +243,57 @@ function ReleaseForm({
           }}
         >
           Release with this note
+        </Button>
+      </Box>
+    </VStack>
+  );
+}
+
+/** Two-person release (D37): someone other than the first approver confirms. */
+function SecondApproverForm({
+  name,
+  first,
+  onApprove,
+}: {
+  name: string;
+  first: AmountRelease;
+  onApprove: (secondBy: string) => Promise<string | null>;
+}) {
+  const [secondBy, setSecondBy] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <VStack gap={1} padding={1.5} borderRadius={300} background="bgAlternate">
+      <Text as="p" font="label1">
+        Second approval
+      </Text>
+      <Text as="p" font="label2" color="fgMuted">
+        {first.by} approved this amount: “{first.why}”. A different person must review it and
+        approve too. Both names go in the audit log.
+      </Text>
+      <TextInput
+        label={`Second approver (payment to ${name})`}
+        value={secondBy}
+        onChange={(e) => setSecondBy(e.target.value)}
+        autoComplete="name"
+      />
+      {error && (
+        <Text as="p" font="label2" color="fgNegative" role="alert">
+          {error}
+        </Text>
+      )}
+      <Box>
+        <Button
+          compact
+          loading={busy}
+          onClick={async () => {
+            if (!secondBy.trim()) return setError('Say who the second approver is.');
+            setBusy(true);
+            setError(await onApprove(secondBy));
+            setBusy(false);
+          }}
+        >
+          Approve as second approver
         </Button>
       </Box>
     </VStack>

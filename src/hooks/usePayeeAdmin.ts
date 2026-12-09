@@ -16,7 +16,7 @@ export interface BatchRowRequest {
   address: string;
   amount: string;
   memo?: string;
-  amountRelease?: { by: string; why: string };
+  amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; message: string };
