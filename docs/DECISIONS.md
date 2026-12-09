@@ -670,3 +670,24 @@ same reason.
   claim that it stops anything; it is an extra cue.
 - **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
   same address get the same fingerprint.
+## D40. Presenter mode for the stage demo
+
+**Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
+nine steps, each with the page to open, what to click and what to say, plus a rehearsal timer with
+a target per step (7:20 in all). The presenter keeps it on their own screen and opens each step's
+page in another tab or on the projector. The arrow keys move between steps (never while typing in
+a field), and it carries the presenter bar, so the passcode and **Reset demo** are on the same
+screen.
+
+**Why.** A live demo in front of reviewers has one chance. A written track keeps the story in
+order (problem, verify, batch, the emailed wallet, the lookalike, the amount, a real change, the
+log, an honest close), keeps every claim the one the docs can back, and makes rehearsal
+measurable.
+
+- **The script is data** (`src/fixtures/presenterScript.ts`), and a test checks that every step's
+  page exists and that every figure it says out loud ("270 million", "$83.8 million") appears in
+  the README, where it is sourced. A renamed page or an unsourced number fails CI.
+- **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
+  "stops".
+- **Only features on main.** Steps for the features in open PRs (cooling-off, alerts, EAS, wallet
+  scan, two approvers, the risk dashboard) are added as each one merges.

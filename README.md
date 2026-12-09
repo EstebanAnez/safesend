@@ -58,6 +58,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    exportable as CSV.
 6. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
    lookalike that copies the first and last characters still looks different at a glance.
+6. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+   D40): the live demo's talk track, step by step, with a rehearsal timer.
 
 ## How it compares
 

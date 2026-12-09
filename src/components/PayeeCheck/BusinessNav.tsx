@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/business/payouts', label: 'Payouts' },
   { href: '/business/audit', label: 'Audit log' },
   { href: '/business/api', label: 'API' },
+  { href: '/business/present', label: 'Present' },
 ] as const;
 
 /** Payee Check sections. The current page is marked for assistive tech, not only by color. */
