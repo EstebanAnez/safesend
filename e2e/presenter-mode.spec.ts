@@ -23,7 +23,9 @@ test('presenter mode: steps move with buttons and arrow keys, and each opens its
     page.getByRole('heading', { level: 2, name: 'If the phone was stolen' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Open /business/payouts in a new tab' }),
+    page
+      .getByRole('region', { name: 'If the phone was stolen' })
+      .getByRole('link', { name: 'Open /business/payouts in a new tab' }),
   ).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(
