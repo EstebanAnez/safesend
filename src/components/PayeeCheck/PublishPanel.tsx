@@ -135,7 +135,8 @@ export function PublishPanel(props: PublishPanelProps) {
       <div role="status">
         {phase.kind === 'confirm-in-wallet' && (
           <Text as="p" font="label2">
-            Approve it in your wallet.
+            Approve it in your wallet. Some wallets (MetaMask on Base Sepolia) first ask to upgrade
+            this account to a smart account.
             {phase.registersSchema
               ? ' This first stamp also registers SafeSend’s attestation format, once, so a wallet that can’t batch asks for two approvals.'
               : ''}
