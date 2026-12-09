@@ -235,6 +235,33 @@ describe('checkPayout: cooling-off after an address change (D32)', () => {
   });
 });
 
+describe('checkPayout: payee reported a change as "not me" (D35)', () => {
+  const frozen: Payee = { ...textiles, frozen: { at: NOW, alertToken: 't' } };
+  const row = { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(500) };
+
+  it('holds every payout, even to the verified address, and no release lifts it', () => {
+    const r = checkPayout(
+      row,
+      ctx({ payees: [frozen, cafe], amountRelease: { by: 'Carla', why: 'urgent invoice' } }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('PAYEE_FROZEN');
+  });
+
+  it('a lookalike is still a BLOCK', () => {
+    const r = checkPayout(
+      { ...row, address: lookalikeOf(TEXTILES, 4, 4) },
+      ctx({ payees: [frozen, cafe] }),
+    );
+    expect(r.decision).toBe('BLOCK');
+  });
+
+  it('after unfreezing, payouts are allowed again', () => {
+    const r = checkPayout(row, ctx({ payees: [{ ...frozen, frozen: null }, cafe] }));
+    expect(r.decision).toBe('ALLOW');
+  });
+});
+
 describe('checkPayout: BLOCK (no override)', () => {
   it("a lookalike of the payee's own verified address, with recovery to the real one", () => {
     const look = lookalikeOf(TEXTILES, 4, 4);

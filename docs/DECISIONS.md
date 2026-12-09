@@ -775,3 +775,33 @@ before money moves. It costs nothing when the change is genuine except a delay.
 **Open:** the length (48 hours) is a hypothesis borrowed from bank practice, not measured. A
 notification to the payee's previous contact during the wait (alert on change) would make it much
 stronger; planned separately.
+## D35. "Was this you?" alerts on address changes
+
+**Rule.** When a payee's verified wallet approves a move to a new address, or the payer re-verifies
+one manually after a lost wallet, SafeSend sends the payee a **"Was this you?"** message with a link
+(`/business/alert/:token`). If the payee answers **"No, this wasn't me"**:
+
+- **Every payout to them is HOLD** (`PAYEE_FROZEN`). It's not releasable, and lookalikes still BLOCK
+  first.
+- **The waiting change is cancelled,** so the new wallet can't complete it.
+- **Only the payer can unfreeze,** after calling the payee on a number they already had, with who and
+  how logged.
+
+"Yes, that was me" only records the answer.
+
+**Why.** Key continuity (D26) stops an email from changing a wallet, but not someone holding the
+payee's real phone, and not a payer talked into a manual re-verification. Banks text the customer
+when a payee's details change for the same reason. The message goes to a **contact the payer already
+had**, a channel the attacker doesn't control.
+
+- **Demo outbox.** The demo sends no email or SMS (it would cost money and need contact data). The
+  payer's dashboard shows the message that would be sent, with its link, behind the passcode. In
+  production it would go to the payee's email or phone on file.
+- **Tokens stay private.** The org state is public, so it carries only `frozen` and `alertsWaiting`.
+  The tokens come from a passcode route, and the alert link is rate-limited like an invite.
+- **Data.** `Payee.alerts` and `Payee.frozen` are stored with the payee (no new store methods).
+  Alerts expire after 7 days and take one answer.
+- **Audit.** Alert sent, confirmed, reported and unfrozen are all logged.
+
+**Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
+demo. An alert on first verification isn't sent, since there is no previous address to protect.

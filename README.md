@@ -65,6 +65,9 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    holds and blocks, all from the audit log.
 6. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
    (after a forward check), never next to an unverified address, and never as a reason to trust.
+6. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+   message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
+   them (D35). The demo shows the message on the dashboard instead of emailing it.
 
 ## How it compares
 
