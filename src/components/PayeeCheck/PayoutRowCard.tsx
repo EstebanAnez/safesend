@@ -31,10 +31,12 @@ interface Props {
   onRelease: (row: BatchRow, by: string, why: string) => Promise<string | null>;
   /** Set once the row was paid onchain: the explorer link ('' if unknown). */
   paidLink?: string;
+  /** ALLOW rows only: the verified wallet's Basename, display only (D39). */
+  basename?: string;
 }
 
 /** One payout row: decision first, then reasons on demand (D29). */
-export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Props) {
+export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basename }: Props) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const r = row.result;
@@ -71,6 +73,11 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Pro
                 : row.address}
               {row.memo ? ` · ${row.memo}` : ''}
             </Text>
+            {basename && (
+              <Text as="p" font="label2" color="fgMuted">
+                {basename} (its Basename)
+              </Text>
+            )}
             {lead && (
               <Text as="p" font="label2">
                 {lead.title}
