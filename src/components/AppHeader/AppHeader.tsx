@@ -1,10 +1,11 @@
 'use client';
 
+import NextLink from 'next/link';
 import { Button } from '@coinbase/cds-web/buttons';
 import { HStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
-import { Text } from '@coinbase/cds-web/typography';
 import { useColorScheme } from '@/app/providers';
+import { Logo } from '@/components/Logo/Logo';
 
 export function AppHeader() {
   const { colorScheme, toggleColorScheme } = useColorScheme();
@@ -20,9 +21,10 @@ export function AppHeader() {
       borderedBottom
     >
       <HStack alignItems="center" gap={1.5}>
-        <Text as="p" font="title3">
-          SafeSend
-        </Text>
+        {/* The logo's alt text ("SafeSend") names the link. */}
+        <NextLink href="/" style={{ display: 'flex' }}>
+          <Logo variant={colorScheme} />
+        </NextLink>
         <Tag colorScheme="yellow">Testnet</Tag>
       </HStack>
       {/* Text, not an icon: no icon renders on first paint, so the 275 KB icon font stays off

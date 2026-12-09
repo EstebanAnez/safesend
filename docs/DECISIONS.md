@@ -648,3 +648,30 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D34. Brand v3: the kit, the theme, and honest decision labels
+
+**The kit** lives in `SafeSend-brand/` as the source of truth, kept byte for byte (it is in
+`.prettierignore`). The images are copied to `public/brand/`; the favicon, SVG icon and Apple
+touch icon use the app router file conventions in `src/app/`. One deliberate edit: VOICE.md's
+decisions table now names both middle states (below).
+
+**Theme, not overrides.** Teal, ink and surface are mapped onto the CDS theme
+(`src/config/theme.ts`), CDS's supported way to restyle; no component internals are overridden.
+The colors are literal values mirrored from `brand-tokens.css` because CDS blends hover and pressed
+states in JavaScript, which a `var()` cannot feed; `brand.test.ts` fails if they drift. Allow, Warn
+and Block reach the CDS positive, warning and negative tokens, never teal. The kit has no dark
+status colors, so dark mode keeps CDS's. Derived values, not kit colors: two mixes (a light
+primary line and a dark primary wash) and dark muted text, raised to `rgb(160,170,176)` because
+ink is lighter than the CDS dark background and axe measured the old gray at 4.36:1 on pressed
+rows (now 6.99:1 there, 7.52:1 on ink).
+
+**Labels by meaning, not by kit wording alone.** Payout HOLD is "Needs approval": a teammate or
+the old wallet resolves it. Consumer WARN is "Confirm first": nobody else approves, the user
+confirms (D8), so it gets no one-liner. A row shows VOICE's one-liner only where it is true for that
+row: ALLOW says "Signed by the owner" only for a signature (manual and seeded payees say they
+weren't signed); HOLD names an approver only for a changed address or an unusual amount; BLOCK says
+"not the payee you verified" only when the address differs. The consumer ALLOW keeps "Ready to
+send" (a trusted contact is not a payee who signed), and the lookalike line ("looks like one you
+trust") is not shown when the imitated address is an inbound sender, which is protected but not
+trusted (D14). Decision codes, API responses and test IDs are unchanged.

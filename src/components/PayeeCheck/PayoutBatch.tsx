@@ -8,7 +8,6 @@ import { Button } from '@coinbase/cds-web/buttons';
 import { TextInput } from '@coinbase/cds-web/controls';
 import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
-import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
 import { demoBatchCsv } from '@/fixtures/payeeDemo';
@@ -19,7 +18,8 @@ import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
 import { parsePayoutCsv } from '@/payee/csv';
 import type { CsvProblem } from '@/payee/csv';
 import type { PayoutDecision } from '@/payee/payout';
-import { DECISION_TAG } from './decisionTag';
+import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
+import { DECISION_KIND, decisionLabel } from './decisionTag';
 import { PayoutRowCard } from './PayoutRowCard';
 import type { BatchRow } from './PayoutRowCard';
 import { PresenterBar } from './PresenterBar';
@@ -98,7 +98,7 @@ export function PayoutBatch() {
     const count = (d: PayoutDecision) =>
       r.value.results.filter((x) => x.result?.decision === d).length;
     setAnnouncement(
-      `Checked ${r.value.results.length} rows: ${count('ALLOW')} allow, ${count('HOLD')} hold, ${count('BLOCK')} block.`,
+      `Checked ${r.value.results.length} rows: ${count('ALLOW')} ${decisionLabel('ALLOW')}, ${count('HOLD')} ${decisionLabel('HOLD')}, ${count('BLOCK')} ${decisionLabel('BLOCK')}.`,
     );
   };
 
@@ -107,7 +107,7 @@ export function PayoutBatch() {
     if (!r.ok) return r.message;
     applyResults(r.value.results);
     const d = r.value.results[0]?.result?.decision;
-    setAnnouncement(`${row.name}: ${d ? DECISION_TAG[d].text : 'checked'}.`);
+    setAnnouncement(`${row.name}: ${d ? decisionLabel(d) : 'checked'}.`);
     return null;
   };
 
@@ -133,9 +133,9 @@ export function PayoutBatch() {
           Payout check
         </Text>
         <Text as="p" font="body" color="fgMuted">
-          Every row gets Allow, Hold or Block before anything is sent. Allow means a verified payee
-          at the exact address they verified. Hold means a person has to resolve it first. Block
-          can’t be overridden.
+          Every row is marked before anything is sent. Verified payee means a verified payee at the
+          exact address they verified. Needs approval means a person has to resolve it first. Do not
+          send can’t be overridden.
         </Text>
       </VStack>
 
@@ -211,9 +211,7 @@ export function PayoutBatch() {
           {checked.length > 0 && (
             <HStack gap={1} alignItems="center" flexWrap="wrap" role="status">
               {(['ALLOW', 'HOLD', 'BLOCK'] as const).map((d) => (
-                <Tag key={d} colorScheme={DECISION_TAG[d].tone}>
-                  {`${total(d).length} ${DECISION_TAG[d].text}`}
-                </Tag>
+                <DecisionBadge key={d} decision={DECISION_KIND[d]} count={total(d).length} />
               ))}
               <Text as="span" font="label2" color="fgMuted">
                 Allowed total: {formatUsdc(allowed.reduce((s, r) => s + r.amount, 0n))} USDC

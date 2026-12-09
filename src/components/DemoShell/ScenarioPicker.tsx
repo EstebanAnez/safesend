@@ -5,6 +5,7 @@ import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { SCENARIO_LIST } from '@/fixtures/scenarios';
+import { BrandName } from '@/components/Logo/Logo';
 
 /** Lists every demo scenario. Plain links: keyboard and screen-reader friendly by default. */
 export function ScenarioPicker() {
@@ -12,7 +13,7 @@ export function ScenarioPicker() {
     <VStack gap={3}>
       <VStack gap={1}>
         <Text as="h1" font="title1">
-          Try SafeSend
+          Try <BrandName />
         </Text>
         <Text as="p" font="body" color="fgMuted">
           Each scenario puts you in Daniela&apos;s place: she lives in Santa Cruz, receives USDC

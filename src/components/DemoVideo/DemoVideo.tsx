@@ -9,7 +9,7 @@ import { Text } from '@coinbase/cds-web/typography';
  * - Native controls, so it can always be paused (WCAG 2.2.2).
  * - Autoplays only when the user has not asked for reduced motion (WCAG 2.3.3).
  */
-export function DemoVideo() {
+export function DemoVideo({ id }: { id?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const captionId = useId();
 
@@ -19,7 +19,7 @@ export function DemoVideo() {
   }, []);
 
   return (
-    <VStack as="figure" gap={1} aria-labelledby={captionId}>
+    <VStack as="figure" id={id} gap={1} aria-labelledby={captionId}>
       <Box bordered borderRadius={400} overflow="hidden">
         <video
           ref={ref}

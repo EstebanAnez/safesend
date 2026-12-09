@@ -36,9 +36,10 @@ export function ApiDocs() {
         </Text>
         <Text as="p" font="body" color="fgMuted">
           Any payout platform, treasury tool or finance team can call this in front of any send. It
-          answers with the same Allow, Hold or Block the dashboard shows, with plain-language
-          reasons. It is read-only and never sends money. Demo: one fictional organization, no keys,
-          rate-limited; amounts are synthetic.
+          answers with the same decision the dashboard shows (ALLOW, HOLD or BLOCK, shown there as
+          Verified payee, Needs approval or Do not send), with plain-language reasons. It is
+          read-only and never sends money. Demo: one fictional organization, no keys, rate-limited;
+          amounts are synthetic.
         </Text>
       </VStack>
 

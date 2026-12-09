@@ -16,6 +16,9 @@ import type { NameBook } from '@/risk/names';
 import { checkChallengeAnswer } from '@/risk/confirmation';
 import type { Reason, RiskResult } from '@/risk/types';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
+import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
+import { BrandName } from '@/components/Logo/Logo';
+import { LOOKALIKE_LINE } from '@/components/DecisionBadge/decisionLabel';
 import {
   AddressComparison,
   AddressWithHighlights,
@@ -69,12 +72,30 @@ export function DecisionPanel({
   return (
     <VStack as="section" gap={2} aria-labelledby={headingId}>
       <Text as="h3" font="title3" id={headingId} {...FOCUS_ON_SHOW}>
-        {result.decision === 'BLOCK'
-          ? 'SafeSend stopped this send'
-          : result.decision === 'WARN'
-            ? 'Check before you send'
-            : 'Ready to send'}
+        {result.decision === 'BLOCK' ? (
+          <>
+            <BrandName /> stopped this send
+          </>
+        ) : result.decision === 'WARN' ? (
+          'Check before you send'
+        ) : (
+          'Ready to send'
+        )}
       </Text>
+      {/* VOICE.md labels for the two states that stop or slow a send. ALLOW keeps "Ready to
+          send": here it means a trusted contact or past recipient, not a payee who signed. */}
+      {result.decision !== 'ALLOW' && (
+        <Box>
+          <DecisionBadge decision={result.decision} />
+        </Box>
+      )}
+
+      {/* "One you trust" only when it is: inbound senders are protected, not trusted (D14). */}
+      {lookalike && lookalike.evidence.anchor.kind !== 'inbound-sender' && (
+        <Text as="p" font="headline">
+          {LOOKALIKE_LINE}
+        </Text>
+      )}
 
       {/* The hero: shown first so the "why" is obvious within two seconds. */}
       {lookalike && (
@@ -226,7 +247,11 @@ function ReasonBanner({ reason }: { reason: Reason }) {
         reason.severity === 'block' ? 'error' : reason.severity === 'warn' ? 'warning' : 'checkmark'
       }
       startIconAccessibilityLabel={
-        reason.severity === 'block' ? 'Blocked' : reason.severity === 'warn' ? 'Warning' : 'OK'
+        reason.severity === 'block'
+          ? 'Do not send'
+          : reason.severity === 'warn'
+            ? 'Confirm first'
+            : 'OK'
       }
       styleVariant="contextual"
       // Text nodes (not strings) so CDS does not clamp a reason mid-sentence.
