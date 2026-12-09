@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CANONICAL_USDC } from '@/config/chain';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { a, lookalikeOf, USER } from '@/test/builders';
-import { checkPayout } from './payout';
+import { checkPayout, releaseComplete, TWO_PERSON_RELEASE_MIN } from './payout';
 import type { PayoutContext } from './payout';
 import type { Org, Payee } from './types';
 
@@ -161,6 +161,48 @@ describe('checkPayout: HOLD', () => {
     );
     expect(r.decision).toBe('ALLOW');
     expect(r.reasons.map((x) => x.code)).toEqual(['VERIFIED_MATCH']);
+  });
+
+  it('from 1,000 USDC, a release takes two different approvers (D37)', () => {
+    const history = [200, 180, 220].map((n) => ({ payeeId: 'textiles', amount: usdc(n) }));
+    const row = { payeeId: 'textiles', address: TEXTILES, amount: usdc(2000) };
+    const why = 'Annual prepayment, PO 2291 signed by the CFO';
+
+    const one = checkPayout(row, ctx({ history, amountRelease: { by: 'Carla', why } }));
+    expect(one.decision).toBe('HOLD');
+    expect(one.reasons[0]?.code).toBe('AMOUNT_NEEDS_SECOND_APPROVER');
+    expect(one.reasons[0]?.title).toBe('Approved by Carla, needs a second approver');
+
+    // The same person twice, in any case or spacing, is still one person.
+    const same = checkPayout(
+      row,
+      ctx({ history, amountRelease: { by: 'Carla', why, secondBy: ' carla ' } }),
+    );
+    expect(same.decision).toBe('HOLD');
+
+    const two = checkPayout(
+      row,
+      ctx({ history, amountRelease: { by: 'Carla', why, secondBy: 'Mateo' } }),
+    );
+    expect(two.decision).toBe('ALLOW');
+    expect(two.reasons[1]?.title).toBe('Unusual amount, released by Carla and Mateo');
+  });
+
+  it('a second approver never releases anything but the amount', () => {
+    const r = checkPayout(
+      { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(5000) },
+      ctx({ amountRelease: { by: 'Carla', why: 'trust me please', secondBy: 'Mateo' } }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_NOT_VERIFIED');
+  });
+
+  it('releaseComplete: one approver is enough below 1,000 USDC', () => {
+    expect(releaseComplete(usdc(999), { by: 'Carla', why: 'x' })).toBe(true);
+    expect(releaseComplete(TWO_PERSON_RELEASE_MIN, { by: 'Carla', why: 'x' })).toBe(false);
+    expect(
+      releaseComplete(TWO_PERSON_RELEASE_MIN, { by: 'Carla', why: 'x', secondBy: 'Mateo' }),
+    ).toBe(true);
   });
 
   it('a release never applies to anything but the amount', () => {

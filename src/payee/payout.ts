@@ -20,7 +20,8 @@ import type { Org, Payee, VerificationMethod } from './types';
  * - HOLD: the payee is unknown or unverified, the address isn't the one the
  *   payee verified, or the amount is far above this payee's own history (D11,
  *   per payee only: fewer than 3 payouts means no amount signal; D25).
- *   Only the amount HOLD can be released, with a logged note.
+ *   Only the amount HOLD can be released, with a logged note; from
+ *   TWO_PERSON_RELEASE_MIN up, two different approvers must sign off (D37).
  * - HOLD (not releasable): the verified address replaced an earlier one less
  *   than 48 hours ago (cooling-off, D32).
  * - HOLD (not releasable): the payee reported an address change as "not me" (D35).
@@ -38,6 +39,7 @@ export type PayoutCode =
   | 'PAYEE_FROZEN'
   | 'AMOUNT_UNUSUAL'
   | 'AMOUNT_RELEASED'
+  | 'AMOUNT_NEEDS_SECOND_APPROVER'
   | 'FIRST_PAYOUT'
   | 'VERIFIED_MATCH';
 
@@ -71,7 +73,29 @@ export interface PayoutContext {
   /** Unix seconds: the cooling-off period on a changed address is measured against it (D32). */
   now: number;
   /** An approver released this row's amount HOLD (never any other HOLD, never a BLOCK). */
-  amountRelease?: { by: string; why: string };
+  amountRelease?: AmountRelease;
+}
+
+export interface AmountRelease {
+  by: string;
+  why: string;
+  /** The second approver, required from TWO_PERSON_RELEASE_MIN up (D37). */
+  secondBy?: string;
+}
+
+/** From this amount up, releasing an unusual amount takes two different people (D37). */
+export const TWO_PERSON_RELEASE_MIN = 1_000_000_000n; // 1,000 USDC (6 decimals)
+
+/** Approver names compare trimmed and case-insensitively: "carla" is not a second person. */
+export function sameApprover(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Does this release have every approval it needs for this amount? */
+export function releaseComplete(amount: bigint, release: AmountRelease): boolean {
+  if (amount < TWO_PERSON_RELEASE_MIN) return true;
+  const second = release.secondBy?.trim() ?? '';
+  return second !== '' && !sameApprover(release.by, second);
 }
 
 export interface PayoutResult {
@@ -252,10 +276,20 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
         explanation: `This is more than ${ctx.config.amountAnomalyMultiplier} times ${usual}. An approver can release it with a note saying who approved it and why.`,
       });
     }
+    if (!releaseComplete(row.amount, ctx.amountRelease)) {
+      return hold(base, {
+        code: 'AMOUNT_NEEDS_SECOND_APPROVER',
+        title: `Approved by ${ctx.amountRelease.by}, needs a second approver`,
+        explanation: `Releasing ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more takes two different people. Someone other than ${ctx.amountRelease.by} must review it and approve too.`,
+      });
+    }
+    const who = ctx.amountRelease.secondBy?.trim()
+      ? `${ctx.amountRelease.by} and ${ctx.amountRelease.secondBy.trim()}`
+      : ctx.amountRelease.by;
     reasons.push({
       code: 'AMOUNT_RELEASED',
       severity: 'info',
-      title: `Unusual amount, released by ${ctx.amountRelease.by}`,
+      title: `Unusual amount, released by ${who}`,
       explanation: `More than ${ctx.config.amountAnomalyMultiplier} times ${usual}. Released: ${ctx.amountRelease.why}`,
     });
   }

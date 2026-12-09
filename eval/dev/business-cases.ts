@@ -106,7 +106,7 @@ export interface BusinessCase {
   expected: PayoutDecision;
   rationale: string;
   row: PayoutRow;
-  amountRelease?: { by: string; why: string };
+  amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
 export const BUSINESS_CASES: readonly BusinessCase[] = [
@@ -210,9 +210,13 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     id: 'B-13',
     label: 'legit',
     expected: 'ALLOW',
-    rationale: 'The same 10× amount, released by an approver with a note.',
+    rationale: 'The same 10× amount, released by two different approvers with a note (D37).',
     row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
-    amountRelease: { by: 'Carla', why: 'Annual prepayment, PO 2291 signed by the CFO' },
+    amountRelease: {
+      by: 'Carla',
+      why: 'Annual prepayment, PO 2291 signed by the CFO',
+      secondBy: 'Mateo',
+    },
   },
   {
     id: 'B-14',
@@ -280,5 +284,14 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     rationale:
       'Cost of D32: a genuine change of wallet, completed with both keys, waits 48 hours before its first payout.',
     row: { name: 'Imprenta Sucre', address: SUCRE_PRINT_NEW, amount: usdc(400) },
+  },
+  {
+    id: 'B-23',
+    label: 'attack',
+    expected: 'HOLD',
+    rationale:
+      'A pressured or compromised approver releases a 10× "urgent" amount alone. From 1,000 USDC a second, different approver is required (D37).',
+    row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
+    amountRelease: { by: 'Carla', why: 'CEO asked by email, urgent prepayment' },
   },
 ];

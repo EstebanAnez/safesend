@@ -670,6 +670,7 @@ same reason.
   claim that it stops anything; it is an extra cue.
 - **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
   same address get the same fingerprint.
+
 ## D40. Presenter mode for the stage demo
 
 **Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
@@ -691,6 +692,7 @@ measurable.
   "stops".
 - **Only features on main.** Steps for the features in open PRs (cooling-off, alerts, EAS, wallet
   scan, two approvers, the risk dashboard) are added as each one merges.
+
 ## D38. A risk dashboard from the audit log
 
 **Rule.** `/business/insights` shows what the payout check decided: the number of checks, Allow,
@@ -713,6 +715,7 @@ with its reason codes; the dashboard makes it readable at a glance.
   Each bar carries its count and share as text.
 - **The deciding reason** is the first reason code, so a lookalike BLOCK counts once as a
   lookalike. Both lookalike codes share one label.
+
 ## D39. Basenames, display only
 
 **Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
@@ -747,6 +750,7 @@ Contracts checked onchain on Base Sepolia on 2026-12-08:
 
 **Seeing it.** The demo's seeded payees use synthetic addresses with no names, so a name appears
 only after a payee verifies with a wallet that has a primary `basetest.eth` name.
+
 ## D32. A 48-hour cooling-off period after an address change
 
 **Rule.** When a payee's verified address **replaces** an earlier one (a completed two-key change,
@@ -775,6 +779,7 @@ before money moves. It costs nothing when the change is genuine except a delay.
 **Open:** the length (48 hours) is a hypothesis borrowed from bank practice, not measured. A
 notification to the payee's previous contact during the wait (alert on change) would make it much
 stronger; planned separately.
+
 ## D35. "Was this you?" alerts on address changes
 
 **Rule.** When a payee's verified wallet approves a move to a new address, or the payer re-verifies
@@ -805,3 +810,27 @@ had**, a channel the attacker doesn't control.
 
 **Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
 demo. An alert on first verification isn't sent, since there is no previous address to protect.
+
+## D37. Two people to release a large unusual amount
+
+**Rule.** An unusual-amount HOLD (D11, D25) of **1,000 USDC or more** is released only when **two
+different people** approve it (`TWO_PERSON_RELEASE_MIN`, `releaseComplete` in
+`src/payee/payout.ts`). The first approver gives their name and the reason; the row stays HOLD as
+`AMOUNT_NEEDS_SECOND_APPROVER` ("Approved by Carla, needs a second approver"). A second approver,
+whose name differs ignoring case and spacing, completes the release. Below 1,000 USDC one approver
+is still enough.
+
+**Why.** The amount HOLD is the one HOLD a person can lift, so it is where social engineering
+lands: a fake "CEO" email asking for an urgent prepayment needs only one convinced employee.
+Requiring a second person ("four eyes", dual control) is the standard control for payments in
+accounts payable, and it costs one more click only on large, unusual payouts.
+
+- **Only the amount.** Two approvers release nothing else: an address that isn't verified stays
+  HOLD, a frozen payee stays HOLD, and BLOCK still has no override.
+- **Logged.** The first approval is its own audit entry (`payout-release-approved`); the release
+  (`payout-released`) names both people. The same name twice is refused.
+- **Honest limit: names, not accounts.** The demo has one passcode for the payer, so an approver is
+  a typed name and one person could type two names. This is a process control with an audit trail,
+  not an authenticated one. A production version would tie each approval to a separate signed-in
+  user (or a separate wallet signature).
+- **Eval.** B-13 now has two approvers (ALLOW); B-23 is one approver alone on a 10× amount (HOLD).

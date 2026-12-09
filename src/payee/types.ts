@@ -115,6 +115,7 @@ export type AuditKind =
   | 'verification-rejected'
   | 'payout-decision'
   | 'payout-released'
+  | 'payout-release-approved'
   | 'payout-executed'
   | 'change-alert-sent'
   | 'change-confirmed-by-payee'

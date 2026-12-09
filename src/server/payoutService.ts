@@ -1,7 +1,7 @@
 import { formatUnits } from 'viem';
 import { formatUsdc } from '@/lib/amount';
-import { checkPayout } from '@/payee/payout';
-import type { PayoutRow } from '@/payee/payout';
+import { checkPayout, releaseComplete, sameApprover } from '@/payee/payout';
+import type { AmountRelease, PayoutRow } from '@/payee/payout';
 import type { CheckResultJson, ReasonJson } from '@/payee/views';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { audit } from './audit';
@@ -21,8 +21,8 @@ export interface BatchRowInput {
   address: string;
   amount: bigint;
   memo?: string;
-  /** Set when an approver released this row's amount HOLD. */
-  amountRelease?: { by: string; why: string };
+  /** Set when an approver released this row's amount HOLD (two approvers from 1,000 USDC, D37). */
+  amountRelease?: AmountRelease;
 }
 
 function toJson(result: ReturnType<typeof checkPayout>): CheckResultJson {
@@ -104,7 +104,11 @@ export async function checkRows(
   return out;
 }
 
-/** An approver releases an amount HOLD (and only that). Logged with who and why. */
+/**
+ * An approver releases an amount HOLD (and only that). Logged with who and why.
+ * From TWO_PERSON_RELEASE_MIN up, the first approval is logged on its own and
+ * the release needs a second, different approver (D37).
+ */
 export async function recordRelease(
   store: PayeeStore,
   params: {
@@ -114,25 +118,38 @@ export async function recordRelease(
     amount: bigint;
     by: string;
     why: string;
+    secondBy?: string;
     now: number;
   },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const by = params.by.trim();
   const why = params.why.trim();
+  const secondBy = params.secondBy?.trim() ?? '';
   if (!by) return { ok: false, message: 'Say who approved the release.' };
   if (why.length < 10)
     return { ok: false, message: 'Say why the amount is expected (at least 10 characters).' };
+  if (secondBy && sameApprover(by, secondBy)) {
+    return {
+      ok: false,
+      message: `The second approver must be someone other than ${by}.`,
+    };
+  }
+  const complete = releaseComplete(params.amount, { by, why, secondBy });
+  const amount = `${formatUsdc(params.amount)} USDC to ${params.name}`;
   await audit(store, {
     orgId: params.orgId,
-    kind: 'payout-released',
+    kind: complete ? 'payout-released' : 'payout-release-approved',
     at: params.now,
-    summary: `Amount HOLD released by ${by}: ${formatUsdc(params.amount)} USDC to ${params.name}`,
+    summary: complete
+      ? `Amount HOLD released by ${secondBy ? `${by} and ${secondBy}` : by}: ${amount}`
+      : `First approval by ${by}, waiting for a second approver: ${amount}`,
     data: {
       name: params.name,
       address: params.address.slice(0, 64),
       amountUsdc: plainUsdc(params.amount),
       by,
       why,
+      ...(secondBy ? { secondBy } : {}),
     },
   });
   return { ok: true };

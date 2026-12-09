@@ -46,11 +46,11 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    shown as weaker.
 3. **Check every payout row,** from a CSV or typed in:
 
-| Decision  | When                                                                                                                                                                           | Can it be released?                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| **Allow** | A verified payee at the exact address they verified                                                                                                                            | n/a                                                    |
-| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; an unusual amount | Only the amount, by an approver with a logged note     |
-| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                   | **Never.** One click pays the verified address instead |
+| Decision  | When                                                                                                                                                                                                                      | Can it be released?                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Allow** | A verified payee at the exact address they verified                                                                                                                                                                       | n/a                                                                                          |
+| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; a payee who reported a change as "not me"; an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
+| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                                                              | **Never.** One click pays the verified address instead                                       |
 
 4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
    ([/business/api](https://safesend-one.vercel.app/business/api)).
@@ -58,16 +58,16 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    exportable as CSV.
 6. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
    lookalike that copies the first and last characters still looks different at a glance.
-6. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+7. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
    D40): the live demo's talk track, step by step, with a rehearsal timer.
-6. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+8. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
    holds and blocks, all from the audit log.
-6. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+9. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
    (after a forward check), never next to an unverified address, and never as a reason to trust.
-6. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
-   message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
-   them (D35). The demo shows the message on the dashboard instead of emailing it.
+10. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+    message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
+    them (D35). The demo shows the message on the dashboard instead of emailing it.
 
 ## How it compares
 

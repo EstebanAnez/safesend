@@ -11,7 +11,8 @@ const MAX_ROWS = 500;
 
 /**
  * Check a payout batch (payer, passcode). A row may carry an amount release:
- * it must say who and why, and is written to the audit log before the check.
+ * it must say who and why (and, from 1,000 USDC, a second approver: D37), and
+ * is written to the audit log before the check.
  */
 export async function POST(request: Request) {
   const denied = requireAdmin(request);
@@ -44,10 +45,16 @@ export async function POST(request: Request) {
         amount: row.amount,
         by: str(release.by),
         why: str(release.why),
+        secondBy: str(release.secondBy),
         now,
       });
       if (!logged.ok) return error(400, logged.message);
-      row.amountRelease = { by: str(release.by).trim(), why: str(release.why).trim() };
+      const secondBy = str(release.secondBy).trim();
+      row.amountRelease = {
+        by: str(release.by).trim(),
+        why: str(release.why).trim(),
+        ...(secondBy ? { secondBy } : {}),
+      };
     }
     rows.push(row);
   }

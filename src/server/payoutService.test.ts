@@ -73,7 +73,12 @@ describe('payout service', () => {
       }),
     ).toEqual({ ok: false, message: expect.stringMatching(/at least 10 characters/) });
 
-    const release = { by: 'Carla', why: 'Annual prepayment, PO 2291 signed by the CFO' };
+    // 2,400 USDC: two different approvers (D37).
+    const release = {
+      by: 'Carla',
+      why: 'Annual prepayment, PO 2291 signed by the CFO',
+      secondBy: 'Mateo',
+    };
     expect(
       await recordRelease(store, { orgId: DEMO_ORG.id, ...urgent, ...release, now: NOW }),
     ).toEqual({ ok: true });
@@ -101,5 +106,37 @@ describe('payout service', () => {
     expect(
       (await store.listAudit(DEMO_ORG.id)).filter((e) => e.kind === 'payout-released'),
     ).toHaveLength(1);
+  });
+
+  it('from 1,000 USDC, the first approval is logged and the row stays HOLD (D37)', async () => {
+    const store = await setup();
+    const urgent = parsePayoutCsv(demoBatchCsv()).rows[3]!;
+    const first = { by: 'Carla', why: 'Annual prepayment, PO 2291 signed by the CFO' };
+    expect(
+      await recordRelease(store, { orgId: DEMO_ORG.id, ...urgent, ...first, now: NOW }),
+    ).toEqual({ ok: true });
+    const [held] = (await checkRows(store, {
+      orgId: DEMO_ORG.id,
+      rows: [{ key: 'x', ...urgent, amountRelease: first }],
+      source: 'dashboard',
+      now: NOW,
+    }))!;
+    expect(held?.result.decision).toBe('HOLD');
+    expect(held?.result.reasons[0]?.code).toBe('AMOUNT_NEEDS_SECOND_APPROVER');
+
+    // The same person can't be the second approver.
+    expect(
+      await recordRelease(store, {
+        orgId: DEMO_ORG.id,
+        ...urgent,
+        ...first,
+        secondBy: 'CARLA',
+        now: NOW,
+      }),
+    ).toEqual({ ok: false, message: 'The second approver must be someone other than Carla.' });
+
+    const kinds = (await store.listAudit(DEMO_ORG.id)).map((e) => e.kind);
+    expect(kinds.filter((k) => k === 'payout-release-approved')).toHaveLength(1);
+    expect(kinds).not.toContain('payout-released');
   });
 });
