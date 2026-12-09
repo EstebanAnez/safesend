@@ -56,6 +56,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+   (after a forward check), never next to an unverified address, and never as a reason to trust.
 
 ## How it compares
 
