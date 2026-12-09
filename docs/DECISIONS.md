@@ -934,3 +934,23 @@ stage-cooling-off` adds a payee and moves it to a new address through the real c
   is sourced. A renamed page or an unsourced number fails CI.
 - **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
   "stops" (a test checks the words).
+
+## D42. The sample batch fits what the payer can pay
+
+The deployed demo pays real (testnet) USDC, so the sample batch has to fit the payer wallet's
+balance. `DEMO_BATCH_TOTAL_USDC` (server-side, default 24) caps the batch's total.
+
+- **One scale for the rows and the history.** Every amount in the 9,670 USDC full-size batch, and
+  Café Yungas's seeded payment history, is multiplied by `cap / 9,670`. The amount rule (D11, D25)
+  compares ratios, so each row gets the same decision at any scale; a test checks this at full size,
+  24 and 60 USDC.
+- **Amounts look like invoices:** rounded down to cents (2.97, 0.64, 5.95), so the total never
+  exceeds the cap (23.95 at 24).
+- **Served by the server** (`GET /api/payee/sample-batch`), because the seed and the batch must use
+  the same setting.
+- **The two-person threshold doesn't scale.** Two approvers are needed from 1,000 USDC (D37), a
+  policy amount, not a demo one. Scaled to the cap, the "URGENT prepayment" row (5.95 USDC at 24)
+  needs only one approver. To show the two-person release, add a full-size row by hand (the e2e
+  test does this with 2,400 USDC to Café Yungas); it's for the release only, not for paying.
+- **Changing the cap needs a demo reset**, so the seeded history matches the new scale. A reset
+  also clears payees added since; onchain transactions stay on the explorer.

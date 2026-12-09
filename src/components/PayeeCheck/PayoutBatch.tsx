@@ -11,10 +11,10 @@ import { Spinner } from '@coinbase/cds-web/loaders';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { formatUnits } from 'viem';
-import { demoBatchCsv } from '@/fixtures/payeeDemo';
 import { useBasenames } from '@/hooks/useBasenames';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
 import { usePayeeOrg } from '@/hooks/usePayeeOrg';
+import { useSampleBatch } from '@/hooks/useSampleBatch';
 import type { BatchRowRequest } from '@/hooks/usePayeeAdmin';
 import { AMOUNT_ERROR_TEXT, formatUsdc, parseUsdcAmount } from '@/lib/amount';
 import { parsePayoutCsv } from '@/payee/csv';
@@ -56,6 +56,7 @@ export function PayoutBatch() {
   /** Rows paid onchain in this session, with their explorer link (D31). */
   const [paid, setPaid] = useState<ReadonlyMap<string, string>>(new Map());
   const org = usePayeeOrg({ watch: false });
+  const sampleBatch = useSampleBatch();
   const payer = org.state.status === 'success' ? org.state.data.org.payerAddress : null;
 
   const loadCsv = useCallback(
@@ -187,7 +188,14 @@ export function PayoutBatch() {
             <input id={fileId} type="file" accept=".csv,text/csv" onChange={onFile} />
           </VStack>
           <Box>
-            <Button variant="secondary" onClick={() => loadCsv(demoBatchCsv())}>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const r = await sampleBatch();
+                if (r.ok) loadCsv(r.csv);
+                else setError(r.message);
+              }}
+            >
               Load the sample batch
             </Button>
           </Box>

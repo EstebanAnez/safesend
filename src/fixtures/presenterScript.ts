@@ -152,8 +152,8 @@ export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds' | 'fallb
     title: 'Two-person release',
     href: '/business/payouts',
     doThis: [
-      'Open “Why?” on the 2,400 USDC “URGENT prepayment” row.',
-      'Release it with an approver’s name and a reason, then a second, different name.',
+      'The sample batch is scaled below 1,000 USDC, so add a row by hand: Café Yungas at their verified address, 2,400 USDC. Check it.',
+      'Release it with an approver’s name and a reason, then a second, different name. Don’t pay it: the payer can’t cover it.',
     ],
     say: [
       'Right address, but far above this supplier’s usual payment. Only the amount can be released.',

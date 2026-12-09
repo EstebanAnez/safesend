@@ -214,6 +214,8 @@ Server-only environment variables (none are `NEXT_PUBLIC_`):
   public RPC is used without it).
 - `DEMO_PAYER_ADDRESS`: the demo org's payer wallet (a public address; a synthetic placeholder
   without it).
+- `DEMO_BATCH_TOTAL_USDC`: the most the sample batch adds up to (default 24), so the payer can
+  pay it (D42).
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`: Upstash Redis, used only on Vercel Production. Local
   runs, tests and previews use memory.
 
