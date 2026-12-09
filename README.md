@@ -56,6 +56,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+   D40): the live demo's talk track, step by step, with a rehearsal timer.
 
 ## How it compares
 
