@@ -20,7 +20,7 @@ export type ChangeStep =
   | { kind: 'approved'; result: ChangeApproved }
   | { kind: 'error'; message: string };
 
-/** Shown after a failed Coinbase Wallet signature (base/account-sdk#363, D33). */
+/** Shown after a failed Coinbase Wallet signature (base/account-sdk#363, D41). */
 const COINBASE_HINT =
   ' If Coinbase Wallet said Base Sepolia is not supported, that is a known Coinbase issue for new accounts: use a browser wallet such as MetaMask instead.';
 

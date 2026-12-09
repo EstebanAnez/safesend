@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * Wallet choice (D33): browser wallets first, then Coinbase Wallet with an
+ * Wallet choice (D41): browser wallets first, then Coinbase Wallet with an
  * accurate note about its current testnet limitation. Text, never only color.
  */
 export function WalletPicker({ options, onConnect, connecting, disabled, purpose }: Props) {

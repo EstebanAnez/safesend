@@ -1,0 +1,26 @@
+/* SafeSend brand tokens, v3 solid identity */
+:root {
+  /* Brand */
+  --ss-teal: #007A75;        /* logo, primary buttons, links. White text on it: 5.2:1 */
+  --ss-teal-hover: #00655F;
+  --ss-teal-pressed: #005A56;
+  --ss-teal-soft: #E1F1EE;   /* selected rows, soft fills */
+  --ss-aqua: #7FF0DD;        /* "Send" in the wordmark and accents, on dark surfaces only */
+
+  /* Neutrals */
+  --ss-ink: #0A1A1F;         /* text, dark surfaces */
+  --ss-ink-muted: #4A5A5F;   /* secondary text on light */
+  --ss-surface: #F3F6F5;     /* page background */
+  --ss-card: #FFFFFF;        /* cards on the page background */
+  --ss-border: #D9E2DF;
+
+  /* Decision status: never use the brand teal for these */
+  --ss-allow-fg: #17663F;  --ss-allow-bg: #E3F4EA;
+  --ss-warn-fg:  #8A5A0B;  --ss-warn-bg:  #FBF0DA;
+  --ss-block-fg: #A6311E;  --ss-block-bg: #FBE4DF;
+
+  /* Type */
+  --ss-font-display: "Inter Tight", Inter, system-ui, sans-serif; /* 700, letter-spacing -0.03em */
+  --ss-font-body: Inter, system-ui, sans-serif;
+  --ss-font-mono: "JetBrains Mono", ui-monospace, monospace;    /* addresses and hashes */
+}

@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { installMockWallet } from './mockWallet';
 import { addPayee, axe, uniqueName } from './payeeHelpers';
 
-test('vendor verifies with a browser wallet, end to end through the page (D33)', async ({
+test('vendor verifies with a browser wallet, end to end through the page (D41)', async ({
   page,
   browser,
 }) => {

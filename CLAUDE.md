@@ -143,9 +143,25 @@ Commands:
 | S6 live mode          | wagmi + Coinbase Smart Wallet; Explorer (Blockscout v2, no key needed) and RPC providers with honest coverage labels; use `resolveTransferSigner`; real send. **Pause before the first onchain write**                                                                                                                                                                                                                   |
 | S7 remaining docs     | README "how AI was used" note, DECISIONS and EVAL updates                                                                                                                                                                                                                                                                                                                                                                |
 | S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                                                                                                                                                                                                                            |
-| **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (done), S10 payees and verification (done), S11 change of address (done), S12 payout check and API (done), S14 docs (done), S13 execution (code done, D31; browser wallets D33; **first onchain payment pending a real MetaMask test**), then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
+| **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (done), S10 payees and verification (done), S11 change of address (done), S12 payout check and API (done), S14 docs (done), S13 execution (code done, D31; browser wallets D41; **first onchain payment pending a real MetaMask test**), then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
+
+**Added by Ameya (D32 to D40):** 48-hour cooling-off after an address change (D32), wallet scan at
+`/business/scan` (D33), EAS attestations published from the payer wallet (D34; the first live stamp
+needs a funded payer wallet, **pause before it**), "Was this you?" alerts and payee freeze (D35),
+address fingerprints (D36), two approvers to release an amount HOLD from 1,000 USDC (D37), risk
+dashboard at `/business/insights` (D38), Basenames display only (D39), presenter mode at
+`/business/present` (D40).
+
+**Then:** browser wallets (MetaMask) for verifying and paying, with the approval count stated before
+signing (D41); the sample batch scaled to what the payer can pay (D42); brand v3, with VOICE labels
+"Verified payee", "Needs approval", "Confirm first" and "Do not send" (D43).
 
 ## Open decisions and known gaps
+
+- **Follow-ups:**
+  - Re-record the homepage demo clip and poster in the new brand (D43).
+  - Set `REHEARSAL_TX_HASH` in `src/fixtures/presenterScript.ts` from the first real payment (D40).
+  - The README's decision table still says Allow, Hold and Block; switch it to the D43 labels.
 
 - **Remaining known gaps** (V2-C05 was closed by D23):
   - With history unavailable, past recipients can't be compared against (V2-C10).

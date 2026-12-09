@@ -34,7 +34,7 @@ export interface PayOutcome {
 }
 
 /**
- * How the wallet will ask for approval (D33), decided before signing and
+ * How the wallet will ask for approval (D41), decided before signing and
  * shown to the payer, never assumed:
  * - one-approval: the wallet batches all rows (EIP-5792, atomic).
  * - one-approval-after-upgrade: same, after the wallet upgrades the account

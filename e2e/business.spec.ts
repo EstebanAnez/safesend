@@ -72,7 +72,7 @@ test('vendor page: explains the free signature, shows the steps, passes axe; a u
     }),
   ).toBeVisible();
   await expect(vendor.getByText(/It is not a transaction: no fees/)).toBeVisible();
-  // No browser wallet in this context: the page says how to get one, and offers Coinbase Wallet (D33).
+  // No browser wallet in this context: the page says how to get one, and offers Coinbase Wallet (D41).
   await expect(vendor.getByText('No browser wallet found here.')).toBeVisible();
   await expect(vendor.getByRole('button', { name: 'Connect Coinbase Wallet' })).toBeVisible();
   await expect(vendor.getByRole('button', { name: 'Sign and verify' })).toBeDisabled();

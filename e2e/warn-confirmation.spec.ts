@@ -30,6 +30,9 @@ test('small first send: light confirmation (checkbox)', async ({ page }) => {
 
 test('large first send: middle-character confirmation and test-send nudge', async ({ page }) => {
   await reviewMateo(page, '50');
+  // Consumer WARN: the user confirms, nobody approves (VOICE.md: "Confirm first").
+  await expect(page.getByText('Confirm first', { exact: true })).toBeVisible();
+  await expect(page.getByText('Needs approval', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Try a small test send first')).toBeVisible();
 
   const input = page.getByRole('textbox', { name: /Type characters/ });

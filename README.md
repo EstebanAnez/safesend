@@ -42,18 +42,18 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    inside MetaMask's built-in browser). Smart-wallet signatures verify too, including undeployed ones
    (ERC-6492, checked against Base Sepolia). Coinbase Wallet is offered, but Coinbase currently
    refuses recently created accounts on Base Sepolia
-   ([base/account-sdk#363](https://github.com/base/account-sdk/issues/363), D33). A name never makes
+   ([base/account-sdk#363](https://github.com/base/account-sdk/issues/363), D41). A name never makes
    an address trusted on its own.
 2. **Change an address only with both keys.** The verified wallet approves the new address, then the
    new wallet verifies. A lost wallet has a manual path that needs who confirmed it and how, and it's
    shown as weaker.
 3. **Check every payout row,** from a CSV or typed in:
 
-| Decision  | When                                                                                                                  | Can it be released?                                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Allow** | A verified payee at the exact address they verified                                                                   | n/a                                                    |
-| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); an unusual amount | Only the amount, by an approver with a logged note     |
-| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                          | **Never.** One click pays the verified address instead |
+| Decision  | When                                                                                                                                                                                                                      | Can it be released?                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Allow** | A verified payee at the exact address they verified                                                                                                                                                                       | n/a                                                                                          |
+| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; a payee who reported a change as "not me"; an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
+| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                                                              | **Never.** One click pays the verified address instead                                       |
 
 4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
    ([/business/api](https://safesend-one.vercel.app/business/api)).
@@ -62,7 +62,26 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
 6. **Pay the allowed rows** in testnet USDC from the payer's wallet, after every row is checked
    again. How many approvals depends on the wallet, and the page says which before you sign: one
    approval for the whole batch when the wallet can batch (EIP-5792; MetaMask first asks to upgrade
-   the account to a smart account), otherwise **one approval per row** (D31, D33).
+   the account to a smart account), otherwise **one approval per row** (D31, D41).
+7. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+   message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
+   them (D35). The demo shows the message on the dashboard instead of emailing it.
+8. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
+   Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
+   planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
+9. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
+   Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
+   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain (the payee is a
+   salted hash), but the stamp publicly and permanently links the payer and payee wallets.
+10. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
+    lookalike that copies the first and last characters still looks different at a glance.
+11. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+    (after a forward check), never next to an unverified address, and never as a reason to trust.
+12. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
+    holds and blocks, all from the audit log.
+13. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+    D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.
 
 ## How it compares
 
@@ -202,6 +221,8 @@ Server-only environment variables (none are `NEXT_PUBLIC_`):
   public RPC is used without it).
 - `DEMO_PAYER_ADDRESS`: the demo org's payer wallet (a public address; a synthetic placeholder
   without it).
+- `DEMO_BATCH_TOTAL_USDC`: the most the sample batch adds up to (default 24), so the payer can
+  pay it (D42).
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`: Upstash Redis, used only on Vercel Production. Local
   runs, tests and previews use memory.
 
@@ -252,7 +273,7 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 Done: the engine, its evaluation and consumer demo; Payee Check verification, address changes, the
 payout check, the API, the audit log, shared storage, and paying the allowed rows (built; first
 testnet payment pending). Next: WalletConnect, and the stage demo. Known gap: new Coinbase Wallet
-accounts can't sign on Base Sepolia until Coinbase fixes issue #363 (D33).
+accounts can't sign on Base Sepolia until Coinbase fixes issue #363 (D41).
 
 ## Contributors
 

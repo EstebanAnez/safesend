@@ -21,6 +21,27 @@ export const VERIFY_INVITE_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const CHANGE_INVITE_TTL_SECONDS = 24 * 60 * 60;
 /** A manual re-verification note must say how and when the payer confirmed it. */
 export const MANUAL_NOTE_MIN_LENGTH = 15;
+/**
+ * Cooling-off period (D32): after a payee's verified address is replaced, the
+ * new address is held for this long before it can be paid. Banks do the same
+ * for a newly added payee. It gives the real payee time to notice a change
+ * they didn't make (a stolen phone, a manual re-verification talked into by a
+ * fraudster) before money moves.
+ */
+export const ADDRESS_CHANGE_COOLING_OFF_SECONDS = 48 * 60 * 60;
+
+/** When a replaced address can first be paid, or null if no cooling-off applies. */
+export function coolingOffEndsAt(payee: Payee): number | null {
+  const v = payee.verified;
+  if (!v?.previousAddress) return null;
+  return v.verifiedAt + ADDRESS_CHANGE_COOLING_OFF_SECONDS;
+}
+
+/** The address this payee had before, if the verification replaces a different one. */
+function replacedAddress(payee: Payee, next: Address): Address | undefined {
+  const current = payee.verified?.address;
+  return current && !sameAddress(current, next) ? current : undefined;
+}
 
 export type InviteProblem = 'not-found' | 'used' | 'expired' | 'wrong-purpose' | 'wrong-payee';
 
@@ -149,9 +170,16 @@ export function applyVerification(
   signature: Hex,
   now: number,
 ): Payee {
+  const previousAddress = replacedAddress(payee, wallet);
   return {
     ...payee,
-    verified: { address: wallet, verifiedAt: now, method: 'signature', signature },
+    verified: {
+      address: wallet,
+      verifiedAt: now,
+      method: 'signature',
+      signature,
+      ...(previousAddress ? { previousAddress } : {}),
+    },
     pendingChange: invite.completesChange ? null : payee.pendingChange,
   };
 }
@@ -221,9 +249,17 @@ export function applyManualReverification(
   by: string,
   now: number,
 ): Payee {
+  const previousAddress = replacedAddress(payee, address);
   return {
     ...payee,
-    verified: { address, verifiedAt: now, method: 'manual', note, by },
+    verified: {
+      address,
+      verifiedAt: now,
+      method: 'manual',
+      note,
+      by,
+      ...(previousAddress ? { previousAddress } : {}),
+    },
     pendingChange: null,
   };
 }

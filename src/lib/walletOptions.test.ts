@@ -5,7 +5,7 @@ const generic = { uid: 'u1', id: 'injected', name: 'Injected', type: 'injected' 
 const metamask = { uid: 'u2', id: 'io.metamask', name: 'MetaMask', type: 'injected' };
 const coinbase = { uid: 'u3', id: 'baseAccount', name: 'Base Account', type: 'baseAccount' };
 
-describe('walletOptions (D33)', () => {
+describe('walletOptions (D41)', () => {
   it('offers an announced browser wallet by its own name, then Coinbase Wallet', () => {
     expect(walletOptions([generic, coinbase, metamask], true)).toEqual([
       { uid: 'u2', label: 'MetaMask', kind: 'browser' },

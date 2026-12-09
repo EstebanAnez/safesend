@@ -1,6 +1,6 @@
 # SafeSend Payee Check: stage demo script
 
-> **Draft.** This file starts with the wallet plan (D33). The full minute-by-minute script comes in
+> **Draft.** This file starts with the wallet plan (D41). The full minute-by-minute script comes in
 > S17, after the presenter route and rehearsal mode (S16). Testnet only (Base Sepolia); nothing on
 > stage uses mainnet or real funds.
 

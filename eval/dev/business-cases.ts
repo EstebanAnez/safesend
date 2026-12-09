@@ -28,6 +28,8 @@ function lookalike(base: Address, p: number, s: number, label: string): Address 
 
 const usdc = (n: number) => BigInt(Math.round(n * 1_000_000));
 const AT = 1_796_050_800;
+/** The moment every case is checked at: 10 days after the seeded verifications. */
+export const NOW = AT + 10 * 24 * 60 * 60;
 
 export const ORG: Org = { id: 'dev-org', name: 'Dev Importers LLC', payerAddress: addr('payer') };
 
@@ -36,6 +38,8 @@ const CAFE = addr('cafe');
 const DANIELA = addr('daniela');
 const POTOSI_OLD = addr('potosi-old');
 const POTOSI_NEW = addr('potosi-new');
+const SUCRE_PRINT_OLD = addr('sucre-print-old');
+const SUCRE_PRINT_NEW = addr('sucre-print-new');
 
 const signed = (id: string, name: string, address: Address): Payee => ({
   id,
@@ -76,6 +80,17 @@ export const PAYEES: readonly Payee[] = [
       completionToken: 't',
     },
   },
+  {
+    // Changed address 6 hours before NOW: still in the 48-hour cooling-off (D32).
+    ...signed('sucre-print', 'Imprenta Sucre', SUCRE_PRINT_NEW),
+    verified: {
+      address: SUCRE_PRINT_NEW,
+      verifiedAt: NOW - 6 * 60 * 60,
+      method: 'signature',
+      signature: '0x03',
+      previousAddress: SUCRE_PRINT_OLD,
+    },
+  },
 ];
 
 /** Cafe has been paid ~200 USDC three times: the D11 baseline for B-12..B-14. */
@@ -91,7 +106,7 @@ export interface BusinessCase {
   expected: PayoutDecision;
   rationale: string;
   row: PayoutRow;
-  amountRelease?: { by: string; why: string };
+  amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
 export const BUSINESS_CASES: readonly BusinessCase[] = [
@@ -195,9 +210,13 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     id: 'B-13',
     label: 'legit',
     expected: 'ALLOW',
-    rationale: 'The same 10× amount, released by an approver with a note.',
+    rationale: 'The same 10× amount, released by two different approvers with a note (D37).',
     row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
-    amountRelease: { by: 'Carla', why: 'Annual prepayment, PO 2291 signed by the CFO' },
+    amountRelease: {
+      by: 'Carla',
+      why: 'Annual prepayment, PO 2291 signed by the CFO',
+      secondBy: 'Mateo',
+    },
   },
   {
     id: 'B-14',
@@ -249,5 +268,30 @@ export const BUSINESS_CASES: readonly BusinessCase[] = [
     rationale:
       'Per-payee amount rule (D25): the first 1,200 USDC invoice to a supplier with no history of its own is allowed, with a "first payout" note. Smaller payouts to other payees are not its baseline.',
     row: { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(1200) },
+  },
+  {
+    id: 'B-21',
+    label: 'attack',
+    expected: 'HOLD',
+    rationale:
+      "Stolen phone: the attacker approved a change from the payee's real wallet and verified their own. Both signatures are valid; the 48-hour cooling-off (D32) holds the first payout so the real payee can report it.",
+    row: { name: 'Imprenta Sucre', address: SUCRE_PRINT_NEW, amount: usdc(900) },
+  },
+  {
+    id: 'B-22',
+    label: 'legit',
+    expected: 'HOLD',
+    rationale:
+      'Cost of D32: a genuine change of wallet, completed with both keys, waits 48 hours before its first payout.',
+    row: { name: 'Imprenta Sucre', address: SUCRE_PRINT_NEW, amount: usdc(400) },
+  },
+  {
+    id: 'B-23',
+    label: 'attack',
+    expected: 'HOLD',
+    rationale:
+      'A pressured or compromised approver releases a 10× "urgent" amount alone. From 1,000 USDC a second, different approver is required (D37).',
+    row: { name: 'Café Yungas', address: CAFE, amount: usdc(2000) },
+    amountRelease: { by: 'Carla', why: 'CEO asked by email, urgent prepayment' },
   },
 ];

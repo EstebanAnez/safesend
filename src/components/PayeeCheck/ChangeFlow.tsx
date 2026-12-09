@@ -12,6 +12,7 @@ import { useChangeInvite } from '@/hooks/useChangeInvite';
 import { sameAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
+import { ADDRESS_CHANGE_LINE } from '@/components/DecisionBadge/decisionLabel';
 import { WalletPicker } from './WalletPicker';
 
 /** The payee approves a new address from the wallet that is verified now (D26). */
@@ -70,9 +71,8 @@ export function ChangeFlow({ token }: { token: string }) {
           Change where {org.name} pays {payee.name}
         </Text>
         <Text as="p" font="body" color="fgMuted">
-          A change has to be approved from the wallet that is verified now, and then the new wallet
-          signs too. This is why an email alone can’t change where you are paid. Both signatures are
-          free; nothing is sent.
+          {ADDRESS_CHANGE_LINE} Then the new wallet signs too. This is why an email alone can’t
+          change where you are paid. Both signatures are free; nothing is sent.
         </Text>
       </VStack>
 

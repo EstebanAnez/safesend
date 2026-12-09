@@ -56,7 +56,7 @@ const statusText = (
     recording: 'Confirmed. Reading the transaction and recording what it paid…',
   })[kind];
 
-/** What the payer will be asked to approve, stated before signing (D33). Never assumed. */
+/** What the payer will be asked to approve, stated before signing (D41). Never assumed. */
 function modeText(mode: PayMode | null, n: number): string {
   if (mode === 'one-approval') return 'Your wallet pays every row in one approval.';
   if (mode === 'one-approval-after-upgrade')
@@ -68,7 +68,7 @@ function modeText(mode: PayMode | null, n: number): string {
 
 /**
  * Pays the allowed rows from the payer's wallet (D31): in one approval when the
- * wallet can batch, otherwise one approval per row (D33).
+ * wallet can batch, otherwise one approval per row (D41).
  * Testnet only. Every row is checked again immediately before signing, and
  * what counts as paid is what the server reads from the chain.
  */

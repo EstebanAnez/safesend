@@ -5,6 +5,7 @@ import { CANONICAL_USDC } from '@/config/chain';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { a, lookalikeOf, USER } from '@/test/builders';
 import {
+  ADDRESS_CHANGE_COOLING_OFF_SECONDS,
   applyChangeApproval,
   applyManualReverification,
   applyVerification,
@@ -13,6 +14,7 @@ import {
   checkManualReverification,
   checkVerification,
   continuityErrorText,
+  coolingOffEndsAt,
 } from './continuity';
 import type { Invite, Org, Payee } from './types';
 
@@ -236,6 +238,9 @@ describe('change of address with key continuity', () => {
     const done = applyVerification(pending, completion, NEW_WALLET, SIG, NOW + 5);
     expect(done.verified?.address).toBe(NEW_WALLET);
     expect(done.pendingChange).toBeNull();
+    // The replaced address is remembered, which starts the cooling-off period (D32).
+    expect(done.verified?.previousAddress).toBe(TEXTILES);
+    expect(coolingOffEndsAt(done)).toBe(NOW + 5 + ADDRESS_CHANGE_COOLING_OFF_SECONDS);
   });
 
   it("refuses a new address that looks like another verified payee's", () => {
@@ -281,6 +286,12 @@ describe('lost key: manual re-verification', () => {
       'Carla',
       NOW,
     );
-    expect(after.verified).toMatchObject({ address: NEW_WALLET, method: 'manual', by: 'Carla' });
+    expect(after.verified).toMatchObject({
+      address: NEW_WALLET,
+      method: 'manual',
+      by: 'Carla',
+      previousAddress: TEXTILES,
+    });
+    expect(coolingOffEndsAt(after)).toBe(NOW + ADDRESS_CHANGE_COOLING_OFF_SECONDS);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Which wallets to offer (D33). Pure, so the rules are tested without wagmi.
+ * Which wallets to offer (D41). Pure, so the rules are tested without wagmi.
  *
  * - Browser wallets first: each wallet that announces itself (EIP-6963, e.g.
  *   MetaMask's extension or MetaMask mobile's built-in browser) by its own

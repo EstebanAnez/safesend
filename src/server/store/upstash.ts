@@ -42,6 +42,7 @@ const k = {
   invites: (orgId: string) => `pc:${orgId}:invites`,
   invite: (token: string) => `pc:invite:${token}`,
   used: (token: string) => `pc:invite:${token}:used`,
+  alertAnswer: (token: string) => `pc:alert:${token}:answered`,
 };
 
 const parse = <T>(raw: string | null): T | null => (raw === null ? null : (JSON.parse(raw) as T));
@@ -119,6 +120,12 @@ export class UpstashPayeeStore implements PayeeStore {
   async claimTransaction(txHash: string) {
     // Atomic, like invite consumption. Kept a year: long past any demo.
     const won = await this.redis.set(k.tx(txHash), '1', { nx: true, ex: 365 * 24 * 60 * 60 });
+    return won === 'OK';
+  }
+
+  async claimAlertAnswer(token: string) {
+    // Atomic, like claimTransaction. Kept past the alert's 7-day lifetime.
+    const won = await this.redis.set(k.alertAnswer(token), '1', { nx: true, ex: 8 * 24 * 60 * 60 });
     return won === 'OK';
   }
 

@@ -23,7 +23,7 @@ type PayeeCheckTypedData = TypedDataDefinition<
 
 /**
  * Connect a wallet (a browser wallet such as MetaMask, or Coinbase Wallet),
- * keep it on Base Sepolia, and sign Payee Check messages (D27, D33).
+ * keep it on Base Sepolia, and sign Payee Check messages (D27, D41).
  * Signing is free: never a transaction.
  */
 export function useWallet() {

@@ -3,7 +3,7 @@ import { baseAccount, injected } from 'wagmi/connectors';
 import { baseSepolia } from 'wagmi/chains';
 
 /**
- * Wallet connection for Payee Check (D25, D33). Base Sepolia only.
+ * Wallet connection for Payee Check (D25, D41). Base Sepolia only.
  *
  * - Browser wallets (`injected`): MetaMask's extension on a laptop, or
  *   MetaMask mobile's built-in browser on a phone. Wallets that announce

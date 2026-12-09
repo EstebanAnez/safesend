@@ -6,7 +6,7 @@ import type { ColorScheme } from '@coinbase/cds-common';
 import { ThemeProvider } from '@coinbase/cds-web';
 import { PortalProvider } from '@coinbase/cds-web/overlays';
 import { MediaQueryProvider } from '@coinbase/cds-web/system';
-import { defaultTheme } from '@coinbase/cds-web/themes/defaultTheme';
+import { safeSendTheme } from '@/config/theme';
 import { MotionConfig } from 'framer-motion';
 
 interface ColorSchemeContextValue {
@@ -60,7 +60,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     // reducedMotion="user": CDS animations (framer-motion) follow prefers-reduced-motion.
     <MotionConfig reducedMotion="user">
       <MediaQueryProvider>
-        <ThemeProvider theme={defaultTheme} activeColorScheme={colorScheme}>
+        <ThemeProvider theme={safeSendTheme} activeColorScheme={colorScheme}>
           <PortalProvider>
             <ColorSchemeContext.Provider value={value}>{children}</ColorSchemeContext.Provider>
           </PortalProvider>

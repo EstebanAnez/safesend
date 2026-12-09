@@ -3,7 +3,7 @@ import type { PrivateKeyAccount } from 'viem/accounts';
 import type { Page } from './fixtures';
 
 /**
- * A browser wallet for e2e (D33): an EIP-1193 provider on window.ethereum that
+ * A browser wallet for e2e (D41): an EIP-1193 provider on window.ethereum that
  * also announces itself over EIP-6963, the way MetaMask does. It signs typed
  * data with a throwaway key generated in the test (in Node, via
  * exposeFunction), never sends transactions, and is always on Base Sepolia.

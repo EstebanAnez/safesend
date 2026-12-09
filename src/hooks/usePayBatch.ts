@@ -38,7 +38,7 @@ function rpcCode(e: unknown): number | undefined {
 }
 
 /**
- * Pay allowed rows from the connected wallet (D31, D33). The order and every
+ * Pay allowed rows from the connected wallet (D31, D41). The order and every
  * check live in executePayment (pure, tested); this hook supplies the wallet
  * and chain calls, and decides the approval mode from the wallet's own
  * capabilities before anything is signed.

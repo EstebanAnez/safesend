@@ -9,3 +9,6 @@ eval/holdout/cases.json
 eval/holdout/cases.sha256
 eval/holdout-v2/cases.json
 eval/holdout-v2/cases.sha256
+
+# Brand kit: kept byte-for-byte as delivered (the source of truth).
+SafeSend-brand/
