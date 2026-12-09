@@ -43,6 +43,7 @@ export function InviteCard({ heading, body, url, qrLabel, waiting }: Props) {
           <HStack gap={1} alignItems="center">
             <Button
               compact
+              minHeight={44}
               variant="secondary"
               onClick={() => {
                 void navigator.clipboard?.writeText(url).then(() => setCopied(true));

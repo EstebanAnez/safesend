@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
+import { requestJson } from '@/lib/request';
 
 /** What the payee's alert page shows (mirrors the server's AlertView, D35). */
 export interface AlertViewJson {
@@ -25,17 +26,14 @@ export function useChangeAlert(token: string) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(path, { cache: 'no-store' })
-      .then(async (res) => {
-        const data = (await res.json()) as AlertViewJson & { error?: string };
-        if (!res.ok) throw new Error(data.error ?? 'This link is not valid.');
-        if (!cancelled) setState({ status: 'success', data });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) {
-          setState({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
-        }
-      });
+    void requestJson<AlertViewJson>(path, { cache: 'no-store' }).then((r) => {
+      if (cancelled) return;
+      setState(
+        r.ok
+          ? { status: 'success', data: r.value }
+          : { status: 'error', error: new Error(r.message) },
+      );
+    });
     return () => {
       cancelled = true;
     };
@@ -45,20 +43,18 @@ export function useChangeAlert(token: string) {
     async (value: 'me' | 'not-me') => {
       setSending(true);
       setAnswerError(null);
-      try {
-        const res = await fetch(path, {
+      const r = await requestJson<AlertViewJson>(
+        path,
+        {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ answer: value }),
-        });
-        const data = (await res.json().catch(() => ({}))) as AlertViewJson & { error?: string };
-        if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-        setState({ status: 'success', data });
-      } catch (e: unknown) {
-        setAnswerError(e instanceof Error ? e.message : 'Network error. Try again.');
-      } finally {
-        setSending(false);
-      }
+        },
+        { changes: true },
+      );
+      if (r.ok) setState({ status: 'success', data: r.value });
+      else setAnswerError(r.message);
+      setSending(false);
     },
     [path],
   );

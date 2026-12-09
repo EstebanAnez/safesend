@@ -128,6 +128,7 @@ export function AddGroupForm({
         <Button
           variant="secondary"
           compact
+          minHeight={44}
           startIcon="add"
           onClick={() => {
             setRows((rs) => [...rs, emptyRow(nextKey)]);
@@ -205,6 +206,7 @@ function MemberFields({
           {canRemove && (
             <Button
               compact
+              minHeight={44}
               variant="tertiary"
               onClick={onRemove}
               accessibilityLabel={`Remove member ${n}`}

@@ -22,18 +22,15 @@ export interface PresenterStep {
   fallback?: readonly string[];
 }
 
-/**
- * The whole talk is 6:00 and the slides take 2:00, so the demo can't run past
- * 4:00. The steps below add up to 3:50. Everything else lives in PRESENTER_QA.
- */
-export const DEMO_BUDGET_SECONDS = 6 * 60 - 2 * 60;
+/** The demo must finish UNDER this. The targets are estimates until it has been rehearsed. */
+export const DEMO_BUDGET_SECONDS = 3 * 60 + 15;
 
-/** Run these before going on stage, from the terminal (see scripts/presenter.ts). */
+/** Run these before going on stage (the command is in scripts/presenter.ts). */
 export const PRESENTER_PREP: readonly string[] = [
-  'npm run presenter -- reset',
-  'npm run presenter -- stage-cooling-off',
-  'Keep the new address it prints: you paste it into a payout row in step 3.',
-  'Have the phone on the vendor’s wallet, and the payer wallet funded with testnet USDC.',
+  'From the terminal: npm run presenter -- reset',
+  'On good Wi-Fi, on the device that will show the demo: tap “Save the stage pages” below.',
+  'Open Payouts in the tab you’ll show, scroll to the bottom and type the presenter passcode. It’s kept for that tab only.',
+  'In that same tab, walk the six steps once. Then reset again and go back to the homepage.',
 ];
 
 /**
@@ -49,6 +46,101 @@ export function rehearsalTxUrl(hash: Hex | null = REHEARSAL_TX_HASH): string | n
 
 export const PRESENTER_STEPS: readonly PresenterStep[] = [
   {
+    id: 'paste-check',
+    title: 'Paste an address',
+    href: '/',
+    doThis: [
+      'Start on the homepage, at “Paste any address”. Tap “A lookalike”.',
+      'Point at “Do not send”, then at the middle of the two addresses.',
+      'Tap “Use Textiles Sucre SRL’s verified address instead”.',
+    ],
+    say: [
+      'Stablecoin payouts can’t be reversed, so the address has to be right before you send.',
+      'This one looks like our supplier’s: same start, same end. The middle is different, and nobody reads the middle.',
+      'SafeSend does. Do not send, and one tap puts in the real address.',
+    ],
+    targetSeconds: 35,
+    fallback: ['This runs in the browser, so it works with no connection.'],
+  },
+  {
+    id: 'batch',
+    title: 'Check the payout batch',
+    href: '/business/payouts',
+    doThis: [
+      'In the same tab, tap “Try the payout check” at the top of the homepage.',
+      'Tap “Load the sample batch”, then “Check 8 rows”.',
+      'Point at the totals: 3 Verified payee, 4 Needs approval, 1 Do not send.',
+    ],
+    say: [
+      'Now the same check on a whole payment run, before any money moves.',
+      'Eight payouts. Three go to verified payees, four need a person, and one must not be sent.',
+      'Every row says why, in plain words.',
+    ],
+    targetSeconds: 35,
+    fallback: [
+      'If the server doesn’t answer, the page checks the sample batch in the browser and says so. Read that line out loud and carry on.',
+    ],
+  },
+  {
+    id: 'block',
+    title: 'The blocked row',
+    href: '/business/payouts',
+    doThis: [
+      'Scroll to the red Textiles Sucre row. It’s already open.',
+      'Point at “Same start and end. Different middle.” and at “A block can’t be released.”',
+      'Click “Send to Textiles Sucre SRL instead”.',
+    ],
+    say: [
+      'This invoice came with an address that copies our supplier’s first and last characters.',
+      'There’s no override here. Nobody can approve it because they’re in a hurry.',
+      'But there is a way forward: one click pays the supplier at the address they verified.',
+    ],
+    targetSeconds: 35,
+  },
+  {
+    id: 'email',
+    title: 'The “new wallet” email',
+    href: '/business/payouts',
+    doThis: [
+      'Scroll to the Café Yungas row marked “We updated our wallet” and click “Why?”.',
+      'Point at “An email can’t change this.”',
+    ],
+    say: [
+      'This is the attack finance teams really get: an email that says “we changed our wallet”.',
+      'An email can say that, but it can’t produce a signature from the vendor’s previously verified address. SafeSend requires that signature for any address change.',
+    ],
+    targetSeconds: 35,
+  },
+  {
+    id: 'audit',
+    title: 'The audit log',
+    href: '/business/audit',
+    doThis: ['Open Audit from the header.', 'Point at the checks you just ran, at the top.'],
+    say: ['Every decision is logged with its reasons, so you can show an auditor why you paid.'],
+    targetSeconds: 15,
+    fallback: [
+      'If it says the audit log didn’t load, say that it lives on the server and the Wi-Fi is down. Don’t wait for it.',
+    ],
+  },
+  {
+    id: 'close',
+    title: 'Close honestly',
+    href: '/business/audit',
+    doThis: ['Stay where you are.'],
+    say: [
+      'This is a testnet prototype on Base Sepolia. Every evaluation number is synthetic.',
+      'It helps a finance team catch a wrong address before it sends. It doesn’t stop every scam.',
+    ],
+    targetSeconds: 20,
+  },
+];
+
+/**
+ * Not part of the timed demo: for questions, or extra time. Verifying and paying
+ * need a phone, a wallet and a good connection, so the timed demo doesn't rely on them.
+ */
+export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds'>[] = [
+  {
     id: 'verify',
     title: 'Verify the phone vendor',
     href: '/business',
@@ -62,29 +154,13 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'The vendor proves the wallet is theirs by signing a message with it. No gas, nothing onchain.',
       'From now on, SafeSend knows the exact address this vendor verified.',
     ],
-    targetSeconds: 60,
-  },
-  {
-    id: 'batch',
-    title: 'A lookalike in the batch',
-    href: '/business/payouts',
-    doThis: [
-      'Load the sample batch and check it.',
-      'Show the blocked Textiles Sucre row, already open: same start and end, different middle.',
-      'Click “Send to Textiles Sucre SRL instead”.',
-    ],
-    say: [
-      'Every row gets a decision, with the reason in plain words.',
-      'This address copies the first and last characters people check. It says Do not send, and that has no override.',
-      'The fix is one click: pay the real supplier at the address they verified.',
-    ],
-    targetSeconds: 50,
   },
   {
     id: 'stolen-phone',
     title: 'If the phone was stolen',
     href: '/business/payouts',
     doThis: [
+      'First, from the terminal: npm run presenter -- stage-cooling-off. Keep the new address it prints.',
       'Add a row for Salar Components SRL at the new address the stage command printed, and check it: Needs approval, with the exact time it becomes payable.',
       'On Payees, open Messages for Salar Components SRL and scan the QR code with the phone.',
       'On the phone, tap “No, this wasn’t me”. Back on Payees, it shows “Payouts frozen”.',
@@ -93,11 +169,10 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'An email alone can’t change the address. A thief holding the supplier’s real phone could, though.',
       'So a new address waits 48 hours, and the supplier is asked “was this you?”. One tap freezes every payout to them until the business calls.',
     ],
-    targetSeconds: 50,
   },
   {
     id: 'pay',
-    title: 'Pay the allowed rows',
+    title: 'Pay the allowed rows, onchain',
     href: '/business/payouts',
     doThis: [
       'Connect the payer wallet and click “Pay N rows”. Only the allowed rows are in it.',
@@ -107,26 +182,10 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'Only the rows that passed get paid, and every row is checked again right before the wallet signs.',
       'That’s a real testnet USDC payment on Base Sepolia.',
     ],
-    targetSeconds: 50,
     fallback: [
       'If the wallet or the network stalls, don’t wait: open the rehearsal payment instead and say it was made at rehearsal.',
     ],
   },
-  {
-    id: 'close',
-    title: 'Close honestly',
-    href: '/business',
-    doThis: ['Stay on Payees.'],
-    say: [
-      'This is a testnet prototype on Base Sepolia. Every evaluation number is synthetic.',
-      'It helps a finance team catch a wrong address before it sends. It doesn’t stop every scam.',
-    ],
-    targetSeconds: 20,
-  },
-];
-
-/** Shown only if someone asks: not part of the timed demo. */
-export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds' | 'fallback'>[] = [
   {
     id: 'scan',
     title: 'Scan a real wallet',
@@ -171,18 +230,21 @@ export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds' | 'fallb
     ],
   },
   {
-    id: 'audit',
-    title: 'Audit log and API',
-    href: '/business/audit',
-    doThis: ['Show the audit log, then the API page.'],
-    say: [
-      'Every verification, change, decision and release is logged with the engine version, and exports to CSV.',
-      'Any payout tool can ask the same question before it sends, through one API call.',
-    ],
+    id: 'api',
+    title: 'The API',
+    href: '/business/api',
+    doThis: ['Show the request and the answer.'],
+    say: ['Any payout tool can ask the same question before it sends, through one API call.'],
   },
 ];
 
 export const PRESENTER_TARGET_SECONDS = PRESENTER_STEPS.reduce((t, s) => t + s.targetSeconds, 0);
+
+/** When a step starts and ends, in seconds from the beginning of the demo. */
+export function stepWindow(index: number): { start: number; end: number } {
+  const start = PRESENTER_STEPS.slice(0, index).reduce((t, s) => t + s.targetSeconds, 0);
+  return { start, end: start + (PRESENTER_STEPS[index]?.targetSeconds ?? 0) };
+}
 
 /** Keeps a step index inside the script. */
 export function clampStep(index: number): number {

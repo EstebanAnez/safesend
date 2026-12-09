@@ -13,6 +13,7 @@ export function ColorSchemeToggle() {
   return (
     <Button
       compact
+      minHeight={44}
       variant="secondary"
       transparent
       onClick={toggleColorScheme}

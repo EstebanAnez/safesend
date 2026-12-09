@@ -907,6 +907,8 @@ only after a payee verifies with a wallet that has a primary `basetest.eth` name
 
 ## D40. Presenter mode for the stage demo
 
+_The steps and times below were replaced by D47._
+
 **Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
 five timed steps, each with the page to open, what to click and what to say, plus a rehearsal timer
 with a target per step. The talk is 6:00 with 2:00 of slides, so the demo has at most 4:00; the
@@ -1020,3 +1022,46 @@ claim to stop anything.
 **Status colors** are for decisions and risk states only, always with words, so the Testnet tag is
 gray and the CDS illustrations are recolored through the theme. `applyTheme` also draws them from
 our own bundle instead of Coinbase's CDN.
+
+## D45. The demo on bad Wi-Fi
+
+**Rule.** A slow or missing service gets a plain message, never a blank screen or an endless
+spinner. The homepage paste check and the sample batch work with no network at all. What needs what
+is in [DEMO.md](DEMO.md).
+
+- **Every request has a time limit** (`src/lib/request.ts`), and says whether it was offline, slow, a
+  server problem or a refusal. If a change timed out, it says it may have gone through.
+- **The sample batch can be checked in the browser,** with the same policy code, when the server
+  doesn't answer or nobody typed a passcode (so a judge can try it from a phone). The page says so:
+  it's checked against the demo's _starting_ payees, it isn't in the audit log, and it can't be
+  paid. Only the sample rows qualify. A CSV needs the server's real payees, and a refusal from the
+  server is an answer, so neither is worked around.
+- **The stage pages can be saved on one device,** from a button on `/business/present`. It registers a
+  small service worker (`public/sw.js`). Nobody else gets it: a service worker on every visitor's
+  phone is a way to serve an old version for weeks. It never saves `/api` or a vendor's page, so a
+  decision or an audit entry is never stale.
+- **Two server bugs found on the way.** A failed first connection to Upstash was remembered, so every
+  later request on that server failed too. And a hanging one had no time limit. Now it retries once,
+  gives up after 4 seconds, and the page gets a 503 that says the database didn't answer.
+
+## D46. Phones and loading
+
+- **44 px targets** on every page of the stage path, and no sideways scrolling, at Pixel 7, iPhone 15
+  and iPhone SE sizes (`e2e/phone.spec.ts`). CDS's compact buttons are 40 px tall, so they get a
+  minimum height.
+- **Loading the sample batch scrolls to it** on a phone. The rows used to appear below the form, off
+  screen. The presenter's passcode box moved below the batch.
+- **The demo clip and its poster load only when they're nearly in view,** and the address font isn't
+  preloaded. The poster is _not_ preloaded: it's below the fold, so that would slow the headline,
+  which is the largest thing painted.
+
+## D47. The stage demo opens on the paste check
+
+Replaces D40's steps. The demo opens with the fastest thing to understand, a lookalike that gets "Do
+not send", then the batch, the blocked row, the "new wallet" email and the audit log: 2:55, under a
+limit of 3:15. Verifying by phone, the stolen phone and the onchain payment moved to Q&A, because
+each needs a wallet and a good connection. The times are estimates until it's rehearsed; a test
+checks each step leaves enough time to say its words.
+
+**The attack staging script (S15) has only a dry run.** `npm run stage-attack` simulates a zero-value
+`transferFrom` in which our own payer is the victim. It holds no key and has no option to send.

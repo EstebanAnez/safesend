@@ -134,7 +134,13 @@ export function PayPanel({ rows, payer, checkBatch, recordExecution, onPaid }: P
               {displayAddress(wallet.address)}
             </Text>
           </Text>
-          <Button variant="secondary" compact onClick={() => wallet.disconnect()} disabled={busy}>
+          <Button
+            variant="secondary"
+            compact
+            minHeight={44}
+            onClick={() => wallet.disconnect()}
+            disabled={busy}
+          >
             Disconnect
           </Button>
         </HStack>

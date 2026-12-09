@@ -110,6 +110,9 @@ const SAMPLE_BATCH_FULL = (): [name: string, address: string, usdc: number, memo
 /** 9,670 USDC: the full-size sample batch's total. */
 export const SAMPLE_BATCH_FULL_TOTAL = SAMPLE_BATCH_FULL().reduce((s, r) => s + r[2], 0);
 
+/** Default cap for the sample batch: what a lightly funded testnet payer can pay (D42). */
+export const DEFAULT_DEMO_BATCH_TOTAL_USDC = 24;
+
 /** The scale that brings the sample batch's total to at most `totalUsdc`. */
 export function demoScale(totalUsdc: number): number {
   return totalUsdc / SAMPLE_BATCH_FULL_TOTAL;

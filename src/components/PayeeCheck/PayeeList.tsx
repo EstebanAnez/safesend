@@ -111,6 +111,7 @@ export const PayeeList = memo(function PayeeList({
                         <StatusBadge tone="BLOCK" label="Payouts frozen: payee said “not me”" />
                         <Button
                           compact
+                          minHeight={44}
                           variant="secondary"
                           onClick={() => onUnfreeze(p)}
                           accessibilityLabel={`Unfreeze ${p.name}`}
@@ -126,6 +127,7 @@ export const PayeeList = memo(function PayeeList({
                     )}
                     <Button
                       compact
+                      minHeight={44}
                       variant="tertiary"
                       onClick={() => onShowAlerts(p)}
                       accessibilityLabel={`Messages to ${p.name}`}
@@ -142,6 +144,7 @@ export const PayeeList = memo(function PayeeList({
                     </Text>
                     <Button
                       compact
+                      minHeight={44}
                       variant="secondary"
                       onClick={() => onRevoke(p, stale)}
                       accessibilityLabel={`Revoke ${p.name}'s old onchain stamp for ${displayAddress(stale.address)}`}
@@ -154,6 +157,7 @@ export const PayeeList = memo(function PayeeList({
               {p.status === 'unverified' ? (
                 <Button
                   compact
+                  minHeight={44}
                   variant="secondary"
                   onClick={() => onNewLink(p)}
                   accessibilityLabel={`New verification link for ${p.name}`}
@@ -165,6 +169,7 @@ export const PayeeList = memo(function PayeeList({
                   {p.status === 'verified' && p.method === 'signature' && !p.attestation && (
                     <Button
                       compact
+                      minHeight={44}
                       variant="secondary"
                       onClick={() => onPublish(p)}
                       accessibilityLabel={`Publish onchain for ${p.name}`}
@@ -176,6 +181,7 @@ export const PayeeList = memo(function PayeeList({
                   {p.method !== 'seeded' && (
                     <Button
                       compact
+                      minHeight={44}
                       variant="secondary"
                       onClick={() => onChange(p)}
                       accessibilityLabel={`Change address for ${p.name}`}
@@ -185,6 +191,7 @@ export const PayeeList = memo(function PayeeList({
                   )}
                   <Button
                     compact
+                    minHeight={44}
                     variant="tertiary"
                     onClick={() => onLostKey(p)}
                     accessibilityLabel={`${p.name} lost their wallet`}

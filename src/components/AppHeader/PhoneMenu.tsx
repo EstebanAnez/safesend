@@ -41,6 +41,7 @@ export function PhoneMenu() {
       {/* Text, not an icon (D20). */}
       <Button
         compact
+        minHeight={44}
         variant="secondary"
         aria-haspopup="dialog"
         aria-expanded={open}

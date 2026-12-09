@@ -2,7 +2,8 @@ import { formatUnits } from 'viem';
 import { formatUsdc } from '@/lib/amount';
 import { checkPayout, releaseComplete, sameApprover } from '@/payee/payout';
 import type { AmountRelease, PayoutRow } from '@/payee/payout';
-import type { CheckResultJson, ReasonJson } from '@/payee/views';
+import { payoutResultJson } from '@/payee/views';
+import type { CheckResultJson } from '@/payee/views';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { audit } from './audit';
 import type { PayeeStore } from './store/types';
@@ -23,31 +24,6 @@ export interface BatchRowInput {
   memo?: string;
   /** Set when an approver released this row's amount HOLD (two approvers from 1,000 USDC, D37). */
   amountRelease?: AmountRelease;
-}
-
-function toJson(result: ReturnType<typeof checkPayout>): CheckResultJson {
-  return {
-    decision: result.decision,
-    reasons: result.reasons.map((r) => {
-      const base: ReasonJson = {
-        code: String(r.code),
-        severity: r.severity,
-        title: r.title,
-        explanation: r.explanation,
-      };
-      if (r.evidence?.kind === 'lookalike') {
-        base.comparison = r.evidence.comparison;
-        if (r.evidence.anchor.kind === 'contact')
-          base.imitatedName = r.evidence.anchor.contact.name;
-      }
-      return base;
-    }),
-    payee: result.payee,
-    verifiedAddress: result.verifiedAddress,
-    verifiedAt: result.verifiedAt,
-    verificationMethod: result.verificationMethod,
-    recoverTo: result.recoverTo,
-  };
 }
 
 export async function checkRows(
@@ -82,7 +58,7 @@ export async function checkRows(
       now: params.now,
       ...(input.amountRelease ? { amountRelease: input.amountRelease } : {}),
     });
-    const json = toJson(result);
+    const json = payoutResultJson(result);
     await audit(store, {
       orgId: org.id,
       kind: 'payout-decision',

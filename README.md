@@ -2,7 +2,7 @@
 
 **Confirmation of Payee for stablecoin payouts.** A business invites each payee to prove, with a free
 signature, that they control their wallet. Then every payout row is checked before anything is
-sent: **Allow**, **Hold** or **Block**, with the reason.
+sent: **Verified payee**, **Needs approval** or **Do not send**, with the reason.
 
 An email can say "we changed our wallet", but it can't produce a signature from the vendor's
 previously verified address. SafeSend requires that signature for any address change.
@@ -14,7 +14,7 @@ previously verified address. SafeSend requires that signature for any address ch
 **Live:** [safesend-one.vercel.app/business](https://safesend-one.vercel.app/business) (Payee
 Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it builds on).
 
-![Payout check: three rows allowed, four held, and a lookalike of a verified supplier blocked with a character comparison and a one-click recovery](docs/screenshots/s12-payout-check.png)
+![Payout check: three rows to verified payees, four that need approval, and a lookalike of a verified supplier marked Do not send, with a character comparison and a one-click recovery](docs/screenshots/s12-payout-check.png)
 
 ## The problem
 
@@ -74,7 +74,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
     D38): how many checks were allowed, held and blocked, which rule caught them, and the latest
     holds and blocks, all from the audit log.
 12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
-    D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.
+    D40): the live demo’s talk track, step by step, with a
+    rehearsal timer, what to do on bad Wi-Fi and a Q&A list ([docs/DEMO.md](docs/DEMO.md)).
 
 ## How it compares
 
@@ -186,7 +187,7 @@ Current policy (every lookalike is a BLOCK, D23), **post-hoc** on both holdouts:
 - **Architecture rules are lint-enforced:** the risk engine (`src/risk/`) and the Payee Check policy
   (`src/payee/`) are pure, the server layer (`src/server/`, which holds secrets) is reachable only
   from API routes, components never touch the network, and there is no `any`.
-- **Tests:** 249 unit and component tests (Vitest, rendering real CDS), 86 e2e tests (Playwright
+- **Tests:** 434 unit and component tests (Vitest, rendering real CDS), 117 browser test runs (Playwright
   with axe, desktop and Pixel 7), and an eval regression check in CI.
 - **Security:** payer actions need a server-side presenter passcode; vendor routes are rate-limited
   per IP and per link; one-time links with nonces; the audit CSV neutralises spreadsheet formulas.
@@ -205,6 +206,7 @@ npm run dev          # http://localhost:3000, then open /business or /demo
 | `npm run ci`                        | Format check, lint, typecheck, unit tests, eval regression                 |
 | `npm run build && npm run test:e2e` | Playwright e2e plus axe, desktop and phone                                 |
 | `npm run eval`                      | Evaluate the rules on the holdouts and the business dev set                |
+| `npm run stage-attack`              | Dry run only: show how a lookalike would be staged on testnet              |
 | `npm run check:6492`                | Verify an undeployed smart-wallet signature against `BASE_SEPOLIA_RPC_URL` |
 
 Server-only environment variables (none are `NEXT_PUBLIC_`):
@@ -245,10 +247,20 @@ docs/                  PRD, MARKET, BUSINESS, RISK_MODEL, EVAL, DECISIONS
 
 ## How this was built
 
-AI coding tools wrote much of the code, under my direction. I set the product and policy
-decisions (including the BLOCK policy, group contacts and what counts as trust), wrote
-independent holdout cases for the evaluation, and reviewed every slice before it was merged. The
-reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
+**How AI was used.** This note covers my work; Ameya's is in Ameya's own pull requests.
+
+- **What I decided.** The problem, the pivot from a consumer wallet to payouts, and the rules: a
+  lookalike is blocked with no override, what counts as trust, and group contacts. I also wrote 10 of the
+  30 cases in the second evaluation set, which was frozen before anything ran on it.
+- **What Claude wrote.** Most of the code, tests and docs, through Claude Code, one slice and one pull
+  request at a time, from my specs.
+- **How it was checked.** Every pull request has to pass formatting, lint, types, unit tests, the
+  evaluation and browser tests with accessibility checks before it merges. I set pause points: Claude
+  can't make an onchain transaction, change a deployment setting or spend money without asking me.
+- **What that doesn't prove.** Claude wrote most of the tests too, so they can share its blind spots. No
+  one outside the team has audited the code, and the first real wallet payment hasn't been made yet.
+
+The reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Read more
 
@@ -259,13 +271,13 @@ reasoning behind each decision is in [docs/DECISIONS.md](docs/DECISIONS.md).
 - [docs/RISK_MODEL.md](docs/RISK_MODEL.md) and [docs/EVAL.md](docs/EVAL.md): the engine's policy,
   base-rate math and evaluation.
 - [docs/DECISIONS.md](docs/DECISIONS.md): every decision and why.
+- [docs/DEMO.md](docs/DEMO.md): the timed stage script, and what happens on bad Wi-Fi.
 - [docs/PRD-consumer.md](docs/PRD-consumer.md): the consumer product the engine came from.
 
 ## Status
 
 Done: the engine, its evaluation and consumer demo; Payee Check verification, address changes, the
-payout check, the API and the audit log. Next: paying the allowed rows on Base Sepolia, shared
-storage for cross-device demos, and the stage demo.
+payout check, the API, the audit log and the stage demo. Next: the first real testnet payment.
 
 ## Contributors
 

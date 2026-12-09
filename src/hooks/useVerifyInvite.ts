@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
+import { requestJson } from '@/lib/request';
 import { useBaseAccount } from '@/hooks/useBaseAccount';
 import { verificationTypedData } from '@/payee/eip712';
 import type { InviteView, PayeeView } from '@/payee/views';
@@ -27,20 +28,16 @@ export function useVerifyInvite(token: string) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/payee/invite/${encodeURIComponent(token)}`, { cache: 'no-store' })
-      .then(async (res) => {
-        const data = (await res.json()) as InviteView & { error?: string };
-        if (cancelled) return;
-        if (!res.ok) throw new Error(data.error ?? 'This link is not valid.');
-        setInvite({ status: 'success', data });
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setInvite({
-            status: 'error',
-            error: error instanceof Error ? error : new Error(String(error)),
-          });
-      });
+    void requestJson<InviteView>(`/api/payee/invite/${encodeURIComponent(token)}`, {
+      cache: 'no-store',
+    }).then((r) => {
+      if (cancelled) return;
+      setInvite(
+        r.ok
+          ? { status: 'success', data: r.value }
+          : { status: 'error', error: new Error(r.message) },
+      );
+    });
     return () => {
       cancelled = true;
     };
@@ -66,25 +63,17 @@ export function useVerifyInvite(token: string) {
       });
     }
     setStep({ kind: 'submitting' });
-    try {
-      const res = await fetch('/api/payee/verify', {
+    // The server may ask the chain about a smart wallet's signature, so it gets longer.
+    const r = await requestJson<{ payee: PayeeView }>(
+      '/api/payee/verify',
+      {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ token, wallet: address, signature }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { payee?: PayeeView; error?: string };
-      if (res.ok && data.payee) setStep({ kind: 'done', payee: data.payee });
-      else
-        setStep({
-          kind: 'error',
-          message: data.error ?? 'SafeSend couldn’t verify this. Try again.',
-        });
-    } catch {
-      setStep({
-        kind: 'error',
-        message: 'Network error. Your signature was not saved. Try again.',
-      });
-    }
+      },
+      { changes: true, timeoutMs: 30_000 },
+    );
+    setStep(r.ok ? { kind: 'done', payee: r.value.payee } : { kind: 'error', message: r.message });
   }, [invite, address, wallet, token]);
 
   return { invite, step, address, connectWallet, signAndSubmit, disconnect: wallet.disconnect };

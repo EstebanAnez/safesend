@@ -22,12 +22,16 @@ import { EmptyState, LoadingState } from '@/components/EmptyState/EmptyState';
 import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
 import { UnfreezeForm } from './UnfreezeForm';
+import { WalletUnavailable } from './WalletUnavailable';
 
 /** The wallet SDK loads only when the payer publishes a stamp (like PayWallet on payouts). */
-const PublishWallet = dynamic(() => import('./PublishWallet'), {
-  ssr: false,
-  loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
-});
+const PublishWallet = dynamic(
+  () => import('./PublishWallet').catch(() => ({ default: WalletUnavailable })),
+  {
+    ssr: false,
+    loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
+  },
+);
 
 /** What the right-hand panel is doing for one payee. */
 type Task =
@@ -72,7 +76,7 @@ export function PayeeDashboard() {
 
   // Poll only while a link we just created is waiting for the payee (and the tab is visible).
   const [watching, setWatching] = useState(false);
-  const { state, refresh, timedOut, resume } = usePayeeOrg({ watch: watching });
+  const { state, refresh, stale, timedOut, resume } = usePayeeOrg({ watch: watching });
 
   const taskPayee = useMemo(
     () =>
@@ -289,7 +293,15 @@ export function PayeeDashboard() {
               <Text as="p" font="label2">
                 {state.error.message}
               </Text>
+              <Button compact minHeight={44} variant="secondary" onClick={() => void refresh()}>
+                Try again
+              </Button>
             </Banner>
+          )}
+          {state.status === 'success' && stale && (
+            <Text as="p" font="label2" role="status">
+              The connection dropped. This is the last list that loaded.
+            </Text>
           )}
           {state.status === 'success' && state.data.payees.length > 0 && (
             <PayeeList
@@ -371,7 +383,7 @@ export function PayeeDashboard() {
                       <Text as="p" font="label2" color="fgMuted" role="status">
                         Stopped checking after 10 minutes.
                       </Text>
-                      <Button compact variant="secondary" onClick={resume}>
+                      <Button compact minHeight={44} variant="secondary" onClick={resume}>
                         Check again
                       </Button>
                     </HStack>

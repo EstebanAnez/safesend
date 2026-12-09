@@ -18,7 +18,7 @@ export function ProofStrip() {
       borderedBottom
     >
       <Item value="$83.8M">
-        <Link href={PAPER} openInNewWindow>
+        <Link href={PAPER} openInNewWindow display="inline-block" paddingY={1.5}>
           stolen through lookalike addresses
         </Link>
       </Item>

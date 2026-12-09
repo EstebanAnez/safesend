@@ -1,6 +1,6 @@
 import { DEMO_ORG } from '@/fixtures/payeeDemo';
 import { parseUsdcAmount } from '@/lib/amount';
-import { error, json, nowSeconds, readJsonObject, requireAdmin, str } from '@/server/http';
+import { error, guarded, json, nowSeconds, readJsonObject, requireAdmin, str } from '@/server/http';
 import { checkRows, recordRelease } from '@/server/payoutService';
 import type { BatchRowInput } from '@/server/payoutService';
 import { getPayeeStore } from '@/server/store';
@@ -14,7 +14,9 @@ const MAX_ROWS = 500;
  * it must say who and why (and, from 1,000 USDC, a second approver: D37), and
  * is written to the audit log before the check.
  */
-export async function POST(request: Request) {
+export const POST = (request: Request) => guarded(() => check(request));
+
+async function check(request: Request) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   const body = await readJsonObject(request);

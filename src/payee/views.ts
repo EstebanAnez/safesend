@@ -2,7 +2,7 @@ import type { Address, Hex } from 'viem';
 import type { CharacterComparison } from '@/risk/types';
 import { coolingOffEndsAt } from './continuity';
 import { easscanUrl } from './attestation';
-import type { PayoutDecision, PayoutReason } from './payout';
+import type { PayoutDecision, PayoutReason, PayoutResult } from './payout';
 import type { Invite, Org, Payee, VerificationMethod } from './types';
 
 /** Shapes the Payee Check API returns (pure, shared by server and browser). */
@@ -105,6 +105,32 @@ export interface CheckResultJson {
   verifiedAt: number | null;
   verificationMethod: VerificationMethod | null;
   recoverTo: { payeeId: string; name: string; address: Address } | null;
+}
+
+/** A policy result as JSON-safe data: only the comparison the UI needs. */
+export function payoutResultJson(result: PayoutResult): CheckResultJson {
+  return {
+    decision: result.decision,
+    reasons: result.reasons.map((r) => {
+      const base: ReasonJson = {
+        code: String(r.code),
+        severity: r.severity,
+        title: r.title,
+        explanation: r.explanation,
+      };
+      if (r.evidence?.kind === 'lookalike') {
+        base.comparison = r.evidence.comparison;
+        if (r.evidence.anchor.kind === 'contact')
+          base.imitatedName = r.evidence.anchor.contact.name;
+      }
+      return base;
+    }),
+    payee: result.payee,
+    verifiedAddress: result.verifiedAddress,
+    verifiedAt: result.verifiedAt,
+    verificationMethod: result.verificationMethod,
+    recoverTo: result.recoverTo,
+  };
 }
 
 /** What the server found when it read an executed payout transaction (D31). */

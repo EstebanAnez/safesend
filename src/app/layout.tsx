@@ -18,7 +18,13 @@ const display = Inter_Tight({
   display: 'swap',
 });
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
+// Not preloaded: no address is on screen when a page first loads (D46).
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+  preload: false,
+});
 
 const TITLE = 'SafeSend: Confirmation of Payee for stablecoin payouts';
 const DESCRIPTION =

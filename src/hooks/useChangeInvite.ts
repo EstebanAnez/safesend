@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
+import { requestJson } from '@/lib/request';
 import { useBaseAccount } from '@/hooks/useBaseAccount';
 import { changeTypedData } from '@/payee/eip712';
 import type { ChangeApproved, ChangeInviteView } from '@/payee/views';
@@ -27,20 +28,16 @@ export function useChangeInvite(token: string) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/payee/change/${encodeURIComponent(token)}`, { cache: 'no-store' })
-      .then(async (res) => {
-        const data = (await res.json()) as ChangeInviteView & { error?: string };
-        if (cancelled) return;
-        if (!res.ok) throw new Error(data.error ?? 'This link is not valid.');
-        setView({ status: 'success', data });
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setView({
-            status: 'error',
-            error: error instanceof Error ? error : new Error(String(error)),
-          });
-      });
+    void requestJson<ChangeInviteView>(`/api/payee/change/${encodeURIComponent(token)}`, {
+      cache: 'no-store',
+    }).then((r) => {
+      if (cancelled) return;
+      setView(
+        r.ok
+          ? { status: 'success', data: r.value }
+          : { status: 'error', error: new Error(r.message) },
+      );
+    });
     return () => {
       cancelled = true;
     };
@@ -72,8 +69,9 @@ export function useChangeInvite(token: string) {
           message: 'The signature was cancelled or failed. Nothing changed.',
         });
       setStep({ kind: 'submitting' });
-      try {
-        const res = await fetch('/api/payee/change/approve', {
+      const r = await requestJson<ChangeApproved>(
+        '/api/payee/change/approve',
+        {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -82,24 +80,10 @@ export function useChangeInvite(token: string) {
             newAddress: parsed.address,
             signature,
           }),
-        });
-        const data = (await res.json().catch(() => ({}))) as Partial<ChangeApproved> & {
-          error?: string;
-        };
-        if (res.ok && data.payee && data.completionToken) {
-          setStep({
-            kind: 'approved',
-            result: { payee: data.payee, completionToken: data.completionToken },
-          });
-        } else {
-          setStep({
-            kind: 'error',
-            message: data.error ?? 'SafeSend couldn’t record the approval. Try again.',
-          });
-        }
-      } catch {
-        setStep({ kind: 'error', message: 'Network error. Nothing changed. Try again.' });
-      }
+        },
+        { changes: true, timeoutMs: 30_000 },
+      );
+      setStep(r.ok ? { kind: 'approved', result: r.value } : { kind: 'error', message: r.message });
     },
     [view, wallet, token],
   );

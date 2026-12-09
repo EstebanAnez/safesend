@@ -3,7 +3,6 @@
 import NextLink from 'next/link';
 import { Button } from '@coinbase/cds-web/buttons';
 import { Grid, HStack, VStack } from '@coinbase/cds-web/layout';
-import { Tag } from '@coinbase/cds-web/tag';
 import { Link, Text } from '@coinbase/cds-web/typography';
 import { AddressCheck } from '@/components/AddressCheck/AddressCheck';
 import { DemoShell } from '@/components/DemoShell/DemoShell';
@@ -42,7 +41,6 @@ export default function HomePage() {
               <Button as={NextLink} href="/business" variant="secondary">
                 Verify a payee
               </Button>
-              <Tag colorScheme="gray">Testnet</Tag>
             </HStack>
             <Text as="p" font="label2" color="fgMuted">
               Testnet prototype. No real money.
@@ -86,14 +84,14 @@ export default function HomePage() {
         </Grid>
 
         <HStack gap={2} flexWrap="wrap">
-          <Text as="p" font="label2">
+          <Text as="p" font="label2" paddingY={1.5}>
             Built by{' '}
-            <Link href={LINKEDIN} openInNewWindow>
+            <Link href={LINKEDIN} openInNewWindow paddingY={2}>
               Esteban Anez
             </Link>
           </Text>
-          <Text as="p" font="label2">
-            <Link href={REPO} openInNewWindow>
+          <Text as="p" font="label2" paddingY={1.5}>
+            <Link href={REPO} openInNewWindow paddingY={2}>
               View the code on GitHub
             </Link>
           </Text>

@@ -84,7 +84,13 @@ export function PublishPanel(props: PublishPanelProps) {
               {displayAddress(wallet.address)}
             </Text>
           </Text>
-          <Button variant="secondary" compact onClick={() => wallet.disconnect()} disabled={busy}>
+          <Button
+            variant="secondary"
+            compact
+            minHeight={44}
+            onClick={() => wallet.disconnect()}
+            disabled={busy}
+          >
             Disconnect
           </Button>
         </HStack>
@@ -142,7 +148,7 @@ export function PublishPanel(props: PublishPanelProps) {
                 ? `Revoked. The old stamp is withdrawn onchain.`
                 : `Published. ${payeeName}’s verification is now onchain.`}
             </Text>
-            <Button compact variant="secondary" onClick={onDone}>
+            <Button compact minHeight={44} variant="secondary" onClick={onDone}>
               Close
             </Button>
           </HStack>

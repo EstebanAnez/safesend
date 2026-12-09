@@ -26,6 +26,8 @@ export interface BatchRow {
   amount: bigint;
   memo: string;
   result: CheckResultJson | null;
+  /** Checked in this browser, not by the server: never payable (D45). */
+  checkedHere?: boolean;
   /** The approval(s) given in this session, kept for the second approver (D37). */
   release?: AmountRelease;
 }
@@ -125,13 +127,19 @@ export function PayoutRowCard({
               </Text>
             )}
           </VStack>
-          <HStack gap={1} alignItems="center">
+          <HStack
+            gap={1}
+            alignItems="center"
+            justifyContent="space-between"
+            width={{ base: '100%', tablet: 'auto', desktop: 'auto' }}
+          >
             <Text as="p" font="headline" tabularNumbers>
               {formatUsdc(row.amount)} USDC
             </Text>
             {r && (
               <Button
                 compact
+                minHeight={44}
                 variant="secondary"
                 onClick={() => setToggled(!open)}
                 aria-expanded={open}
@@ -275,6 +283,7 @@ function ReleaseForm({
       <Box>
         <Button
           compact
+          minHeight={44}
           loading={busy}
           onClick={async () => {
             setBusy(true);
@@ -326,6 +335,7 @@ function SecondApproverForm({
       <Box>
         <Button
           compact
+          minHeight={44}
           loading={busy}
           onClick={async () => {
             if (!secondBy.trim()) return setError('Say who the second approver is.');

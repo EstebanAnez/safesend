@@ -32,7 +32,7 @@ export function AppHeader({ nav = true, wallet }: Props) {
     >
       <HStack alignItems="center" gap={1.5}>
         {/* The logo's alt text ("SafeSend") names the link. */}
-        <NextLink href="/" style={{ display: 'flex' }}>
+        <NextLink href="/" style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>
           <Logo variant={colorScheme} />
         </NextLink>
         <Tag colorScheme="gray">Testnet</Tag>

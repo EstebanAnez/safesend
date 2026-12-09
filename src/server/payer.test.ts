@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_ORG } from '@/fixtures/payeeDemo';
-import { DEFAULT_DEMO_BATCH_TOTAL_USDC, configuredPayer, demoBatchTotal, demoSeed } from './payer';
+import { DEFAULT_DEMO_BATCH_TOTAL_USDC, DEMO_ORG } from '@/fixtures/payeeDemo';
+import { configuredPayer, demoBatchTotal, demoSeed } from './payer';
 
 const REAL = '0x9999900000000000000000000000000000011111';
 
