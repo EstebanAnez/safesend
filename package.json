@@ -20,6 +20,7 @@
     "eval:check": "tsx scripts/eval.ts --check",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run eval:check",
     "check:6492": "node --env-file-if-exists=.env.local --import tsx scripts/check-erc6492.ts",
+    "stage-attack": "tsx scripts/stage-attack.ts",
     "presenter": "node --env-file-if-exists=.env.local --import tsx scripts/presenter.ts"
   },
   "dependencies": {

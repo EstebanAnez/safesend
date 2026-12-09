@@ -9,6 +9,7 @@
 | -------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
 | **Holdout v1** | 40 (20 attack, 20 legit)                              | Frozen at `5d2547ba8a8f3bc2f1abec689239b1ed864b46cf`, sha256 `f8714c18…d980e`            | **No**, but it has now been seen (see below) |
 | **Holdout v2** | 30 (15 attack, 15 legit): 10 by Esteban, 20 by Claude | Frozen at `f21ff97` (tag `holdout-v2-frozen`), sha256 `6ed9db56…7016433`, before any run | No                                           |
+| Business dev   | 23 (10 attack, 13 legit)                              | Mutable (`eval/dev/business-cases.ts`)                                                   | Yes                                          |
 | Dev            | 80 generated                                          | Mutable (`eval/dev/build-dev.ts`)                                                        | Yes                                          |
 
 `npm run eval` refuses to run a holdout whose sha256 no longer matches its frozen hash.
@@ -233,3 +234,28 @@ Shipped rule (total ≥ 6, ≥ 2 each end), before → after D23:
 - **Still open:** V2-C10 (history unavailable, so past recipients aren't protected) gets strong
   friction only from the amount rule.
 - At this sample size, the one-case differences on v2 are not meaningful.
+
+## Payee Check: the business dev set
+
+Added with the pivot (D25). **Synthetic, and a dev set:** the same person wrote the rules and the
+cases, so it shows the rules do what was intended, and nothing about how well they'd do in real use.
+Raw counts only, no rates. Run on 2026-12-09:
+
+| Label           | Verified payee | Needs approval | Do not send |
+| --------------- | -------------- | -------------- | ----------- |
+| Attacks (10)    | 0              | 5              | 5           |
+| Legitimate (13) | 7              | 4              | 2           |
+
+- **Every case got its expected decision,** which is what a dev set should show.
+- **The cost is in the second row.** Six of 13 legitimate payouts didn't go straight through. B-19 is
+  a real vendor blocked because its address happens to share 3 + 3 characters with another's (D23).
+  B-22 is a real change of wallet that waits 48 hours (D32).
+- **Two cases came from later work:** B-21 (a stolen phone, D32) and B-23 (one approver under
+  pressure, D37).
+
+## Nothing since D23 changes the holdout results
+
+The lookalike rule, the first-send threshold and the BLOCK policy haven't changed since D23, so the
+numbers above stand, and so does their caveat. The later decisions (D32 to D47) add rules only to Payee
+Check, which the holdouts don't cover, or change how things look. **There is still no holdout v3, so
+there is still no clean claim about the shipped rule.**

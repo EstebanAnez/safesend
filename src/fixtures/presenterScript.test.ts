@@ -10,6 +10,7 @@ import {
   PRESENTER_TARGET_SECONDS,
   REHEARSAL_TX_HASH,
   rehearsalTxUrl,
+  stepWindow,
 } from './presenterScript';
 
 const root = join(__dirname, '..', '..');
@@ -39,22 +40,37 @@ describe('presenter script (D40)', () => {
     }
   });
 
-  it('fits the demo in what the 6:00 talk leaves after 2:00 of slides', () => {
-    expect(DEMO_BUDGET_SECONDS).toBe(4 * 60);
-    expect(PRESENTER_TARGET_SECONDS).toBeLessThanOrEqual(DEMO_BUDGET_SECONDS);
-    expect(PRESENTER_STEPS.map((s) => s.targetSeconds)).toEqual([60, 50, 50, 50, 20]);
+  it('opens on the paste check, then the batch, and finishes under 3:15', () => {
+    expect(PRESENTER_STEPS.map((s) => s.id)).toEqual([
+      'paste-check',
+      'batch',
+      'block',
+      'email',
+      'audit',
+      'close',
+    ]);
+    expect(DEMO_BUDGET_SECONDS).toBe(195);
+    expect(PRESENTER_TARGET_SECONDS).toBeLessThan(DEMO_BUDGET_SECONDS);
+    expect(stepWindow(5)).toEqual({ start: 155, end: PRESENTER_TARGET_SECONDS });
   });
 
-  it('the scan, dashboard, two-person release and EAS are Q&A only', () => {
+  it('every step leaves enough time to say its words out loud, at 140 a minute', () => {
+    for (const s of PRESENTER_STEPS) {
+      const words = s.say.join(' ').split(/\s+/).length;
+      expect((words / 140) * 60, `${s.id}: ${words} words`).toBeLessThanOrEqual(s.targetSeconds);
+    }
+  });
+
+  it('anything needing a wallet, a phone or the blockchain stays out of the timed demo', () => {
     const live = PRESENTER_STEPS.map((s) => s.id);
-    for (const id of ['scan', 'dashboard', 'two-person', 'eas']) {
+    for (const id of ['verify', 'stolen-phone', 'pay', 'scan', 'dashboard', 'two-person', 'eas']) {
       expect(live).not.toContain(id);
       expect(PRESENTER_QA.map((q) => q.id)).toContain(id);
     }
   });
 
   it('the payment step has a fallback, and the rehearsal hash is a real tx hash or unset', () => {
-    expect(PRESENTER_STEPS.find((s) => s.id === 'pay')?.fallback?.length).toBeGreaterThan(0);
+    expect(PRESENTER_QA.find((s) => s.id === 'pay')?.fallback?.length).toBeGreaterThan(0);
     if (REHEARSAL_TX_HASH !== null) expect(REHEARSAL_TX_HASH).toMatch(/^0x[0-9a-fA-F]{64}$/);
     expect(rehearsalTxUrl(null)).toBeNull();
     expect(rehearsalTxUrl(`0x${'ab'.repeat(32)}`)).toBe(

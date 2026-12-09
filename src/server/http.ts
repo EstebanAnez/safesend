@@ -45,4 +45,17 @@ export function limitVendor(request: Request, token?: string): NextResponse | nu
   return ipOk && linkOk ? null : error(429, 'Too many attempts. Wait a minute and try again.');
 }
 
+/**
+ * Runs a route and, if its database doesn't answer, says so in JSON instead of
+ * an empty 500. Logs the kind of error only: a message could carry the URL.
+ */
+export async function guarded(handler: () => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return await handler();
+  } catch (e: unknown) {
+    console.error('route failed:', e instanceof Error ? e.name : 'unknown error');
+    return error(503, 'SafeSend’s database didn’t answer. Wait a few seconds and try again.');
+  }
+}
+
 export const nowSeconds = () => Math.floor(Date.now() / 1000);

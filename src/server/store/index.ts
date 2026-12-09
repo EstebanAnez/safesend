@@ -41,5 +41,10 @@ export function getPayeeStore(): Promise<PayeeStore> {
     await store.reset(demoSeed());
     return store;
   })();
-  return g.__safesendPayeeStore;
+  // Don't remember a failure: one bad cold start must not break this instance for good.
+  const opening = g.__safesendPayeeStore;
+  opening.catch(() => {
+    if (g.__safesendPayeeStore === opening) delete g.__safesendPayeeStore;
+  });
+  return opening;
 }

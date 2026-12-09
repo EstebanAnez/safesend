@@ -97,7 +97,13 @@ export function ChangeFlow({ token }: { token: string }) {
                 <Text as="p" font="body" mono>
                   {displayAddress(address)}
                 </Text>
-                <Button compact variant="tertiary" onClick={() => disconnect()} disabled={busy}>
+                <Button
+                  compact
+                  minHeight={44}
+                  variant="tertiary"
+                  onClick={() => disconnect()}
+                  disabled={busy}
+                >
                   Use a different wallet
                 </Button>
               </HStack>

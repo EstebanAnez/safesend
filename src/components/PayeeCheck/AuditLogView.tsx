@@ -1,5 +1,6 @@
 'use client';
 
+import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
@@ -74,9 +75,23 @@ export function AuditLogView() {
         <LoadingState picture="nuxChecklist" label="Loading the audit log" />
       )}
       {state.status === 'error' && (
-        <Text as="p" font="body" role="alert">
-          {state.error.message}
-        </Text>
+        <div role="alert">
+          <Banner
+            variant="error"
+            startIcon="error"
+            startIconAccessibilityLabel="Error"
+            styleVariant="contextual"
+            title={
+              <Text as="p" font="label1">
+                The audit log didn’t load
+              </Text>
+            }
+          >
+            <Text as="p" font="label2">
+              {state.error.message} The log lives on SafeSend’s server, so nothing in it is lost.
+            </Text>
+          </Banner>
+        </div>
       )}
       {state.status === 'success' &&
         (state.data.length === 0 ? (

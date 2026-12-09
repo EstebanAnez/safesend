@@ -1,5 +1,6 @@
 import type { Address } from 'viem';
 import {
+  DEFAULT_DEMO_BATCH_TOTAL_USDC,
   DEMO_SEED,
   SAMPLE_BATCH_FULL_TOTAL,
   demoPayoutHistory,
@@ -19,9 +20,6 @@ export function configuredPayer(
   const parsed = parseAddress(env.DEMO_PAYER_ADDRESS ?? '');
   return parsed.ok ? parsed.address : DEMO_SEED.org.payerAddress;
 }
-
-/** Default cap for the sample batch: what a lightly funded testnet payer can pay (D42). */
-export const DEFAULT_DEMO_BATCH_TOTAL_USDC = 24;
 
 /**
  * DEMO_BATCH_TOTAL_USDC: the most the sample batch adds up to, so the payer

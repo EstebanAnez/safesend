@@ -12,7 +12,7 @@ export function BusinessNav() {
   return (
     <HStack as="nav" aria-label="More tools" gap={3} flexWrap="wrap">
       {LINKS.map((l) => (
-        <NavLink key={l.href} {...l} />
+        <NavLink key={l.href} {...l} tall />
       ))}
     </HStack>
   );

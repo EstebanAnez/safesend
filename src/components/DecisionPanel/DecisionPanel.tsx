@@ -123,6 +123,7 @@ export function DecisionPanel({
             <Button
               variant="tertiary"
               compact
+              minHeight={44}
               onClick={() => setShowOther((v) => !v)}
               aria-expanded={showOther}
               aria-controls={otherId}
@@ -156,7 +157,7 @@ export function DecisionPanel({
           }
           primaryAction={
             onUseTestAmount ? (
-              <Button variant="secondary" compact onClick={onUseTestAmount}>
+              <Button variant="secondary" compact minHeight={44} onClick={onUseTestAmount}>
                 Send 1 USDC as a test
               </Button>
             ) : undefined

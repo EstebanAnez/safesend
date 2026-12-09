@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { Address, Hex } from 'viem';
+import { requestJson } from '@/lib/request';
+import type { Failure } from '@/lib/request';
 import type { ChangeAlert } from '@/payee/types';
 import type { CheckResultJson, ExecutionJson, PayeeView } from '@/payee/views';
 
@@ -27,7 +29,11 @@ export interface BatchRowRequest {
   amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
-export type AdminResult<T> = { ok: true; value: T } | { ok: false; message: string };
+export type AdminResult<T> =
+  { ok: true; value: T } | { ok: false; message: string; failure?: Failure };
+
+/** The server waits for the chain on these, so they get longer. */
+const CHAIN_TIMEOUT_MS = 45_000;
 
 export function usePayeeAdmin() {
   const [passcode, setPasscodeState] = useState('');
@@ -44,21 +50,17 @@ export function usePayeeAdmin() {
       path: string,
       body?: unknown,
       method: 'GET' | 'POST' = 'POST',
-    ): Promise<AdminResult<T>> => {
-      try {
-        const res = await fetch(path, {
+      timeoutMs?: number,
+    ): Promise<AdminResult<T>> =>
+      requestJson<T>(
+        path,
+        {
           method,
           headers: { 'content-type': 'application/json', 'x-demo-admin-key': passcode },
           ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : { cache: 'no-store' }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
-        return res.ok
-          ? { ok: true, value: data }
-          : { ok: false, message: data.error ?? `HTTP ${res.status}` };
-      } catch {
-        return { ok: false, message: 'Network error. Check the connection and try again.' };
-      }
-    },
+        },
+        { changes: method === 'POST', ...(timeoutMs ? { timeoutMs } : {}) },
+      ),
     [passcode],
   );
 
@@ -77,16 +79,24 @@ export function usePayeeAdmin() {
   );
   const reset = useCallback(() => call<{ ok: true }>('/api/payee/reset'), [call]);
   const checkBatch = useCallback(
-    (rows: BatchRowRequest[]) =>
-      call<{ results: { key: string; result: CheckResultJson }[] }>('/api/payee/payouts/check', {
-        rows,
-      }),
+    (rows: BatchRowRequest[], timeoutMs?: number) =>
+      call<{ results: { key: string; result: CheckResultJson }[] }>(
+        '/api/payee/payouts/check',
+        { rows },
+        'POST',
+        timeoutMs,
+      ),
     [call],
   );
   /** The server reads the transaction itself and records only what it paid (D31). */
   const recordExecution = useCallback(
     (txHash: string, rows: { key: string; name: string; address: string; amount: string }[]) =>
-      call<ExecutionJson>('/api/payee/payouts/executed', { txHash, rows }),
+      call<ExecutionJson>(
+        '/api/payee/payouts/executed',
+        { txHash, rows },
+        'POST',
+        CHAIN_TIMEOUT_MS,
+      ),
     [call],
   );
   const changeLink = useCallback(
@@ -134,9 +144,12 @@ export function usePayeeAdmin() {
   /** The server reads the transaction itself and records the stamp only if the chain shows it. */
   const recordAttestation = useCallback(
     (payeeId: string, txHash: string) =>
-      call<{ payee: PayeeView }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`, {
-        txHash,
-      }),
+      call<{ payee: PayeeView }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`,
+        { txHash },
+        'POST',
+        CHAIN_TIMEOUT_MS,
+      ),
     [call],
   );
 
@@ -155,6 +168,8 @@ export function usePayeeAdmin() {
       call<{ payee: PayeeView }>(
         `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation/revoke`,
         { uid, txHash },
+        'POST',
+        CHAIN_TIMEOUT_MS,
       ),
     [call],
   );

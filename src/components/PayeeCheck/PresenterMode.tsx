@@ -13,8 +13,10 @@ import {
   PRESENTER_STEPS,
   PRESENTER_TARGET_SECONDS,
   rehearsalTxUrl,
+  stepWindow,
 } from '@/fixtures/presenterScript';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
+import { OfflineReady } from './OfflineReady';
 import { PresenterBar } from './PresenterBar';
 
 /**
@@ -30,7 +32,7 @@ export function PresenterMode() {
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const step = PRESENTER_STEPS[index] ?? PRESENTER_STEPS[0]!;
   const last = PRESENTER_STEPS.length - 1;
-  const targetSoFar = PRESENTER_STEPS.slice(0, index + 1).reduce((t, s) => t + s.targetSeconds, 0);
+  const { start, end: targetSoFar } = stepWindow(index);
 
   const go = useCallback((to: number) => {
     const next = clampStep(to);
@@ -96,6 +98,8 @@ export function PresenterMode() {
         </VStack>
       </VStack>
 
+      <OfflineReady />
+
       <VStack
         gap={1}
         padding={2}
@@ -114,11 +118,12 @@ export function PresenterMode() {
           </Text>
         </HStack>
         <HStack gap={1} flexWrap="wrap">
-          <Button compact variant="secondary" onClick={() => setRunning((r) => !r)}>
+          <Button compact minHeight={44} variant="secondary" onClick={() => setRunning((r) => !r)}>
             {running ? 'Pause timer' : elapsed > 0 ? 'Resume timer' : 'Start timer'}
           </Button>
           <Button
             compact
+            minHeight={44}
             variant="secondary"
             onClick={() => {
               setRunning(false);
@@ -139,7 +144,8 @@ export function PresenterMode() {
         aria-labelledby="step-heading"
       >
         <Text as="p" font="label1" color="fgMuted">
-          Step {index + 1} of {PRESENTER_STEPS.length} · about {formatClock(step.targetSeconds)}
+          Step {index + 1} of {PRESENTER_STEPS.length} · {formatClock(start)} to{' '}
+          {formatClock(targetSoFar)}
         </Text>
         <Text as="h2" font="title1" id="step-heading">
           {step.title}
@@ -183,15 +189,6 @@ export function PresenterMode() {
                 {line}
               </Text>
             ))}
-            <Text as="p" font="body">
-              {rehearsalUrl ? (
-                <Link href={rehearsalUrl} openInNewWindow>
-                  Open the rehearsal payment on the explorer
-                </Link>
-              ) : (
-                'No rehearsal payment is recorded yet. After the rehearsal run, set REHEARSAL_TX_HASH in src/fixtures/presenterScript.ts.'
-              )}
-            </Text>
           </VStack>
         )}
       </VStack>
@@ -223,6 +220,7 @@ export function PresenterMode() {
             <li key={s.id}>
               <Button
                 compact
+                minHeight={44}
                 variant={i === index ? 'primary' : 'secondary'}
                 aria-current={i === index ? 'step' : undefined}
                 onClick={() => go(i)}
@@ -239,7 +237,7 @@ export function PresenterMode() {
           Q&amp;A only
         </Text>
         <Text as="p" font="body" color="fgMuted">
-          Not in the timed demo. Open one only if someone asks.
+          Not in the timed demo. Open one if someone asks, or if there’s time and the Wi-Fi is good.
         </Text>
         {PRESENTER_QA.map((q) => (
           <VStack key={q.id} gap={1} padding={2} bordered borderRadius={300}>
@@ -251,11 +249,22 @@ export function PresenterMode() {
                 Open {q.href} in a new tab
               </Link>
             </Text>
-            {[...q.doThis, ...q.say].map((line) => (
+            {[...q.doThis, ...q.say, ...(q.fallback ?? [])].map((line) => (
               <Text as="p" font="body" key={line}>
                 {line}
               </Text>
             ))}
+            {q.id === 'pay' && (
+              <Text as="p" font="body">
+                {rehearsalUrl ? (
+                  <Link href={rehearsalUrl} openInNewWindow>
+                    Open the rehearsal payment on the explorer
+                  </Link>
+                ) : (
+                  'No rehearsal payment is recorded yet. After the rehearsal run, set REHEARSAL_TX_HASH in src/fixtures/presenterScript.ts.'
+                )}
+              </Text>
+            )}
           </VStack>
         ))}
       </VStack>

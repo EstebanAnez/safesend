@@ -152,6 +152,9 @@ address fingerprints (D36), two approvers to release an amount HOLD from 1,000 U
 dashboard at `/business/insights` (D38), Basenames display only (D39), presenter mode at
 `/business/present` (D40).
 
+**Demo day (D45 to D47):** the stage path works on bad Wi-Fi, the timed script is in `docs/DEMO.md`
+(under 3:15), and `npm run stage-attack` is a dry run only (S15): **pause before any live version.**
+
 ## Open decisions and known gaps
 
 - **Remaining known gaps** (V2-C05 was closed by D23):

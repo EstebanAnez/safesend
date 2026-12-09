@@ -102,7 +102,13 @@ export function AddressCheck() {
         </Text>
         <HStack gap={1} flexWrap="wrap" role="group" aria-labelledby="address-check-examples">
           {EXAMPLES.map((e) => (
-            <Button key={e.label} compact variant="secondary" onClick={() => use(e.address)}>
+            <Button
+              key={e.label}
+              compact
+              minHeight={44}
+              variant="secondary"
+              onClick={() => use(e.address)}
+            >
               {e.label}
             </Button>
           ))}

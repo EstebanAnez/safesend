@@ -1,14 +1,16 @@
 'use client';
 
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
+import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
 import { TextInput } from '@coinbase/cds-web/controls';
 import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
 import { Text } from '@coinbase/cds-web/typography';
+import { useReducedMotion } from 'framer-motion';
 import { formatUnits } from 'viem';
 import { useBasenames } from '@/hooks/useBasenames';
 import { usePayeeAdmin } from '@/hooks/usePayeeAdmin';
@@ -20,20 +22,35 @@ import { parsePayoutCsv } from '@/payee/csv';
 import type { CsvProblem } from '@/payee/csv';
 import type { AmountRelease, PayoutDecision } from '@/payee/payout';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { SlowNotice } from '@/components/EmptyState/SlowNotice';
 import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
 import { DECISION_KIND, decisionLabel } from './decisionTag';
 import { PayoutRowCard } from './PayoutRowCard';
 import type { BatchRow } from './PayoutRowCard';
 import { PresenterBar } from './PresenterBar';
+import { WalletUnavailable } from './WalletUnavailable';
+import { checkSampleRowsLocally } from './localCheck';
 
 /**
  * The wallet SDK only runs in the browser and only when there is something to
  * pay: it stays out of the server bundle and out of this page's first load.
  */
-const PayWallet = dynamic(() => import('./PayWallet'), {
-  ssr: false,
-  loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
-});
+const PayWallet = dynamic(
+  () => import('./PayWallet').catch(() => ({ default: WalletUnavailable })),
+  {
+    ssr: false,
+    loading: () => (
+      <VStack gap={1}>
+        <Spinner size={3} accessibilityLabel="Loading the wallet" />
+        <SlowNotice />
+      </VStack>
+    ),
+  },
+);
+
+/** Long enough for a working server; after it, a sample batch is checked here instead. */
+const SAMPLE_CHECK_TIMEOUT_MS = 6_000;
+const SAMPLE = 'sample-';
 
 const toRequest = (r: BatchRow, release?: AmountRelease): BatchRowRequest => ({
   key: r.key,
@@ -52,12 +69,30 @@ export function PayoutBatch() {
   const [problems, setProblems] = useState<CsvProblem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [sampleScale, setSampleScale] = useState(1);
+  /** Why rows were last checked in this browser instead of by the server (D45). */
+  const [localReason, setLocalReason] = useState<'no-passcode' | 'no-answer'>('no-answer');
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [nextKey, setNextKey] = useState(1);
   /** Rows paid onchain in this session, with their explorer link (D31). */
   const [paid, setPaid] = useState<ReadonlyMap<string, string>>(new Map());
   const org = usePayeeOrg({ watch: false });
   const sampleBatch = useSampleBatch();
+  const batchRef = useRef<HTMLDivElement>(null);
+  const [loads, setLoads] = useState(0);
+  const reduce = useReducedMotion();
+
+  // On a phone the batch is below the form: after loading the sample, bring it into view.
+  useEffect(() => {
+    const el = batchRef.current;
+    if (loads === 0 || !el) return;
+    if (el.getBoundingClientRect().top > window.innerHeight * 0.6)
+      el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    // Only when a batch is loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loads]);
+
   const payer = org.state.status === 'success' ? org.state.data.org.payerAddress : null;
   // When each payee's new address becomes payable, for the cooling-off line (D32).
   const payableFrom = new Map(
@@ -69,10 +104,12 @@ export function PayoutBatch() {
   );
 
   const loadCsv = useCallback(
-    (text: string) => {
+    (text: string, keyPrefix = 'csv-') => {
       const parsed = parsePayoutCsv(text);
       setProblems(parsed.problems);
-      setRows(parsed.rows.map((r, i) => ({ ...r, key: `csv-${nextKey + i}`, result: null })));
+      setRows(
+        parsed.rows.map((r, i) => ({ ...r, key: `${keyPrefix}${nextKey + i}`, result: null })),
+      );
       setNextKey((k) => k + parsed.rows.length);
       setError(null);
       setAnnouncement(
@@ -91,37 +128,70 @@ export function PayoutBatch() {
     e.target.value = '';
   };
 
-  const applyResults = useCallback((results: { key: string; result: BatchRow['result'] }[]) => {
-    const byKey = new Map(results.map((r) => [r.key, r.result]));
-    setRows((prev) =>
-      prev.map((r) => (byKey.has(r.key) ? { ...r, result: byKey.get(r.key) ?? null } : r)),
-    );
-  }, []);
+  const applyResults = useCallback(
+    (results: { key: string; result: BatchRow['result'] }[], checkedHere = false) => {
+      const byKey = new Map(results.map((r) => [r.key, r.result]));
+      setRows((prev) =>
+        prev.map((r) =>
+          byKey.has(r.key) ? { ...r, result: byKey.get(r.key) ?? null, checkedHere } : r,
+        ),
+      );
+    },
+    [],
+  );
+
+  /**
+   * The server decides, except for sample rows it can't be asked about: nobody typed a
+   * passcode, or it didn't answer (D45). A refusal is an answer, so it's never worked around.
+   */
+  const decide = async (batch: readonly BatchRow[], release?: AmountRelease) => {
+    const sample = release ? [] : batch.filter((r) => r.key.startsWith(SAMPLE));
+    const noPasscode = admin.passcode.trim() === '' && sample.length === batch.length;
+    const r = noPasscode
+      ? null
+      : await admin.checkBatch(
+          batch.map((row) => toRequest(row, release)),
+          ...(sample.length > 0 ? [SAMPLE_CHECK_TIMEOUT_MS] : []),
+        );
+    if (r?.ok) {
+      applyResults(r.value.results);
+      return { results: r.value.results, problem: null };
+    }
+    if (sample.length === 0 || r?.failure === 'refused')
+      return { results: [], problem: r?.message ?? 'Nothing to check.' };
+    const results = checkSampleRowsLocally(sample, sampleScale, Math.floor(Date.now() / 1000));
+    setLocalReason(noPasscode ? 'no-passcode' : 'no-answer');
+    applyResults(results, true);
+    return {
+      results,
+      problem:
+        sample.length < batch.length
+          ? `${r?.message ?? ''} Only the sample rows were checked; the others weren’t.`
+          : null,
+    };
+  };
 
   const checkAll = async () => {
     if (rows.length === 0) return;
     setChecking(true);
-    const r = await admin.checkBatch(rows.map((row) => toRequest(row)));
+    const { results, problem } = await decide(rows);
     setChecking(false);
-    if (!r.ok) return setError(r.message);
-    setError(null);
-    applyResults(r.value.results);
-    const count = (d: PayoutDecision) =>
-      r.value.results.filter((x) => x.result?.decision === d).length;
+    setError(problem);
+    if (results.length === 0) return;
+    const count = (d: PayoutDecision) => results.filter((x) => x.result.decision === d).length;
     setAnnouncement(
-      `Checked ${r.value.results.length} rows: ${count('ALLOW')} ${decisionLabel('ALLOW')}, ${count('HOLD')} ${decisionLabel('HOLD')}, ${count('BLOCK')} ${decisionLabel('BLOCK')}.`,
+      `Checked ${results.length} rows: ${count('ALLOW')} ${decisionLabel('ALLOW')}, ${count('HOLD')} ${decisionLabel('HOLD')}, ${count('BLOCK')} ${decisionLabel('BLOCK')}.`,
     );
   };
 
   const recheckOne = async (row: BatchRow, release?: AmountRelease) => {
-    const r = await admin.checkBatch([toRequest(row, release)]);
-    if (!r.ok) return r.message;
-    applyResults(r.value.results);
+    const { results, problem } = await decide([row], release);
+    if (problem) return problem;
     // Keep the first approval on the row, so a second approver can add theirs (D37).
     if (release) {
       setRows((prev) => prev.map((x) => (x.key === row.key ? { ...x, release } : x)));
     }
-    const d = r.value.results[0]?.result?.decision;
+    const d = results[0]?.result.decision;
     setAnnouncement(`${row.name}: ${d ? decisionLabel(d) : 'checked'}.`);
     return null;
   };
@@ -150,7 +220,8 @@ export function PayoutBatch() {
   const basenames = useBasenames(
     allowed.flatMap((r) => (r.result?.verifiedAddress ? [r.result.verifiedAddress] : [])),
   );
-  const payable = allowed.filter((r) => !paid.has(r.key));
+  const payable = allowed.filter((r) => !paid.has(r.key) && !r.checkedHere);
+  const checkedHere = checked.some((r) => r.checkedHere);
 
   return (
     <VStack gap={4}>
@@ -165,19 +236,6 @@ export function PayoutBatch() {
           send can’t be overridden.
         </Text>
       </VStack>
-
-      <PresenterBar
-        passcode={admin.passcode}
-        onPasscode={admin.setPasscode}
-        onReset={async () => {
-          const r = await admin.reset();
-          if (!r.ok) return r.message;
-          setRows([]);
-          setProblems([]);
-          setPaid(new Map());
-          return null;
-        }}
-      />
 
       <Grid
         templateColumns="repeat(auto-fit, minmax(min(100%, 360px), 1fr))"
@@ -200,16 +258,20 @@ export function PayoutBatch() {
               accept=".csv,text/csv"
               onChange={onFile}
               // The browser's own text is black, unreadable in dark mode.
-              style={{ color: 'var(--color-fg)' }}
+              style={{ color: 'var(--color-fg)', minHeight: 44 }}
             />
           </VStack>
           <Box>
             <Button
               variant="secondary"
+              loading={loadingSample}
               onClick={async () => {
-                const r = await sampleBatch();
-                if (r.ok) loadCsv(r.csv);
-                else setError(r.message);
+                setLoadingSample(true);
+                const { csv, scale } = await sampleBatch();
+                setLoadingSample(false);
+                setSampleScale(scale);
+                loadCsv(csv, SAMPLE);
+                setLoads((n) => n + 1);
               }}
             >
               Load the sample batch
@@ -235,7 +297,7 @@ export function PayoutBatch() {
           )}
         </VStack>
 
-        <VStack gap={2} as="section" aria-labelledby="batch-heading">
+        <VStack gap={2} as="section" aria-labelledby="batch-heading" ref={batchRef}>
           <HStack justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
             <Text as="h2" font="title3" id="batch-heading">
               Batch {rows.length > 0 ? `(${rows.length} rows)` : ''}
@@ -248,6 +310,27 @@ export function PayoutBatch() {
             <Text as="p" font="label2" color="fgNegative" role="alert">
               {error}
             </Text>
+          )}
+          {checking && <SlowNotice />}
+          {checkedHere && (
+            <Banner
+              variant="informational"
+              startIcon="info"
+              startIconAccessibilityLabel="Note"
+              styleVariant="contextual"
+              title={
+                <Text as="p" font="label1">
+                  {localReason === 'no-passcode'
+                    ? 'Checked in your browser'
+                    : 'SafeSend’s server didn’t answer, so this was checked in your browser'}
+                </Text>
+              }
+            >
+              <Text as="p" font="label2">
+                Same rules, against the demo’s starting payees. These checks aren’t in the audit log
+                and can’t be paid.
+              </Text>
+            </Banner>
           )}
           {checked.length > 0 && (
             <HStack gap={1} alignItems="center" flexWrap="wrap" role="status">
@@ -306,6 +389,20 @@ export function PayoutBatch() {
           )}
         </VStack>
       </Grid>
+
+      {/* Below the batch: visitors don’t need it, and it isn’t what they came to see. */}
+      <PresenterBar
+        passcode={admin.passcode}
+        onPasscode={admin.setPasscode}
+        onReset={async () => {
+          const r = await admin.reset();
+          if (!r.ok) return r.message;
+          setRows([]);
+          setProblems([]);
+          setPaid(new Map());
+          return null;
+        }}
+      />
     </VStack>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AsyncState } from '@/domain/types';
+import { requestJson } from '@/lib/request';
 import type { OrgState } from '@/payee/views';
 
 /** Polling stops after this long, so a forgotten open tab can't use up the store's quota (D31). */
@@ -23,6 +24,8 @@ export function usePayeeOrg({
   maxMs?: number;
 }) {
   const [state, setState] = useState<AsyncState<OrgState>>({ status: 'loading' });
+  /** The last refresh failed, so what's shown is the last list that loaded. */
+  const [stale, setStale] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [round, setRound] = useState(0);
   const inFlight = useRef(false);
@@ -30,20 +33,15 @@ export function usePayeeOrg({
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
-    try {
-      const res = await fetch('/api/payee/state', { cache: 'no-store' });
-      if (!res.ok) throw new Error(`The payee list didn't load (HTTP ${res.status}).`);
-      setState({ status: 'success', data: (await res.json()) as OrgState });
-    } catch (error: unknown) {
+    const r = await requestJson<OrgState>('/api/payee/state', { cache: 'no-store' });
+    inFlight.current = false;
+    setStale(!r.ok);
+    if (r.ok) setState({ status: 'success', data: r.value });
+    // Keep showing the last good list during a brief network blip.
+    else
       setState((prev) =>
-        // Keep showing the last good list during a brief network blip.
-        prev.status === 'success'
-          ? prev
-          : { status: 'error', error: error instanceof Error ? error : new Error(String(error)) },
+        prev.status === 'success' ? prev : { status: 'error', error: new Error(r.message) },
       );
-    } finally {
-      inFlight.current = false;
-    }
   }, []);
 
   useEffect(() => {
@@ -86,5 +84,5 @@ export function usePayeeOrg({
   /** Start a fresh polling window after a timeout. */
   const resume = useCallback(() => setRound((n) => n + 1), []);
 
-  return { state, refresh, timedOut, resume };
+  return { state, refresh, stale, timedOut, resume };
 }

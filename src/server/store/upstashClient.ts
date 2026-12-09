@@ -10,7 +10,15 @@ import type { RedisLike } from './upstash';
  * Never log the URL or the token.
  */
 export function upstashClient(config: { url: string; token: string }): RedisLike {
-  const r = new Redis({ url: config.url, token: config.token, automaticDeserialization: false });
+  const r = new Redis({
+    url: config.url,
+    token: config.token,
+    automaticDeserialization: false,
+    // A database that doesn't answer should fail while someone is still watching: the
+    // default (5 retries, no time limit) can outlast the browser's own patience.
+    retry: { retries: 1, backoff: () => 200 },
+    signal: () => AbortSignal.timeout(4_000),
+  });
   return {
     get: (key) => r.get<string>(key),
     set: (key, value, opts) =>

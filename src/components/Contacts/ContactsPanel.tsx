@@ -48,6 +48,7 @@ export const ContactsPanel = memo(function ContactsPanel({
                 </VStack>
                 <Button
                   compact
+                  minHeight={44}
                   variant="secondary"
                   onClick={() => onSendTo(c.address)}
                   accessibilityLabel={`Send to ${c.name}`}
@@ -61,10 +62,10 @@ export const ContactsPanel = memo(function ContactsPanel({
       )}
       <HStack gap={1} flexWrap="wrap">
         {/* No startIcon: keeps the icon font out of the first render (D20). */}
-        <Button compact variant="secondary" onClick={onAdd}>
+        <Button compact minHeight={44} variant="secondary" onClick={onAdd}>
           Add contact
         </Button>
-        <Button compact variant="secondary" onClick={onAddGroup}>
+        <Button compact minHeight={44} variant="secondary" onClick={onAddGroup}>
           Add group
         </Button>
       </HStack>

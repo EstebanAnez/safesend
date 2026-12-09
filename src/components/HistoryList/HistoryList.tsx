@@ -78,7 +78,7 @@ export function HistoryList({ history, classifications, onUseAddress, onRetry, n
           </Text>
         }
         primaryAction={
-          <Button variant="secondary" compact onClick={onRetry}>
+          <Button variant="secondary" compact minHeight={44} onClick={onRetry}>
             Try again
           </Button>
         }
@@ -165,6 +165,7 @@ const HistoryRow = memo(function HistoryRow({
             <Button
               variant="secondary"
               compact
+              minHeight={44}
               onClick={toggle}
               aria-expanded={expanded}
               aria-controls={detailsId}
@@ -297,6 +298,7 @@ function Details({
         <Button
           variant="secondary"
           compact
+          minHeight={44}
           onClick={() => onUseAddress(entry.counterparty)}
           accessibilityLabel={`Use address ${entry.counterparty} as recipient`}
         >

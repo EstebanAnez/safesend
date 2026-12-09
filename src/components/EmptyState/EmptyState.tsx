@@ -6,6 +6,7 @@ import type { SpotSquareName } from '@coinbase/cds-web/illustrations';
 import { Box, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
 import { Text } from '@coinbase/cds-web/typography';
+import { SlowNotice } from './SlowNotice';
 
 /**
  * Decorative: the words next to it say everything. `applyTheme` draws it from
@@ -66,6 +67,7 @@ export function LoadingState({ picture, label }: { picture: SpotSquareName; labe
       <Text as="p" font="body" color="fgMuted" aria-hidden="true">
         {label}…
       </Text>
+      <SlowNotice />
     </VStack>
   );
 }
