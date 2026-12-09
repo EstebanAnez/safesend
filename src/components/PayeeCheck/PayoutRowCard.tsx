@@ -80,12 +80,6 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basen
                 {row.memo ? ` · ${row.memo}` : ''}
               </Text>
             </HStack>
-            <Text as="p" font="label2" mono color="fgMuted">
-              {/^0x[0-9a-fA-F]{40}$/.test(row.address)
-                ? displayAddress(row.address as `0x${string}`)
-                : row.address}
-              {row.memo ? ` · ${row.memo}` : ''}
-            </Text>
             {basename && (
               <Text as="p" font="label2" color="fgMuted">
                 {basename} (its Basename)
