@@ -46,11 +46,11 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    shown as weaker.
 3. **Check every payout row,** from a CSV or typed in:
 
-| Decision  | When                                                                                                                  | Can it be released?                                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Allow** | A verified payee at the exact address they verified                                                                   | n/a                                                    |
-| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); an unusual amount | Only the amount, by an approver with a logged note     |
-| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                          | **Never.** One click pays the verified address instead |
+| Decision  | When                                                                                                                  | Can it be released?                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Allow** | A verified payee at the exact address they verified                                                                   | n/a                                                                                          |
+| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
+| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                          | **Never.** One click pays the verified address instead                                       |
 
 4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
    ([/business/api](https://safesend-one.vercel.app/business/api)).

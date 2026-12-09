@@ -648,3 +648,27 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D37. Two people to release a large unusual amount
+
+**Rule.** An unusual-amount HOLD (D11, D25) of **1,000 USDC or more** is released only when **two
+different people** approve it (`TWO_PERSON_RELEASE_MIN`, `releaseComplete` in
+`src/payee/payout.ts`). The first approver gives their name and the reason; the row stays HOLD as
+`AMOUNT_NEEDS_SECOND_APPROVER` ("Approved by Carla, needs a second approver"). A second approver,
+whose name differs ignoring case and spacing, completes the release. Below 1,000 USDC one approver
+is still enough.
+
+**Why.** The amount HOLD is the one HOLD a person can lift, so it is where social engineering
+lands: a fake "CEO" email asking for an urgent prepayment needs only one convinced employee.
+Requiring a second person ("four eyes", dual control) is the standard control for payments in
+accounts payable, and it costs one more click only on large, unusual payouts.
+
+- **Only the amount.** Two approvers release nothing else: an address that isn't verified stays
+  HOLD, a frozen payee stays HOLD, and BLOCK still has no override.
+- **Logged.** The first approval is its own audit entry (`payout-release-approved`); the release
+  (`payout-released`) names both people. The same name twice is refused.
+- **Honest limit: names, not accounts.** The demo has one passcode for the payer, so an approver is
+  a typed name and one person could type two names. This is a process control with an audit trail,
+  not an authenticated one. A production version would tie each approval to a separate signed-in
+  user (or a separate wallet signature).
+- **Eval.** B-13 now has two approvers (ALLOW); B-23 is one approver alone on a 10× amount (HOLD).
