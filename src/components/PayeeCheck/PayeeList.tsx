@@ -32,10 +32,12 @@ export const PayeeList = memo(function PayeeList({
   const basenames = useBasenames(
     payees.flatMap((p) => (p.verifiedAddress ? [p.verifiedAddress] : [])),
   );
+  const now = Math.floor(Date.now() / 1000);
   return (
     <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-label="Payees">
       {payees.map((p, i) => {
         const label = statusLabel(p);
+        const cooling = p.coolingOffUntil !== null && now < p.coolingOffUntil;
         return (
           <Box
             as="li"
@@ -51,6 +53,8 @@ export const PayeeList = memo(function PayeeList({
                 </Text>
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
                   <Tag colorScheme={label.tone}>{label.text}</Tag>
+                  {/* An extra tag, never a replacement: how the address was verified still shows (D32). */}
+                  {cooling && <Tag colorScheme="yellow">Cooling off</Tag>}
                   {p.verifiedAddress && (
                     <>
                       <AddressFingerprint address={p.verifiedAddress} />
@@ -72,6 +76,11 @@ export const PayeeList = memo(function PayeeList({
                   {p.verifiedAt !== null && (
                     <Text as="span" font="label2" color="fgMuted">
                       {formatTime(p.verifiedAt)}
+                    </Text>
+                  )}
+                  {cooling && (
+                    <Text as="span" font="label2" color="fgMuted">
+                      Payable from {formatTime(p.coolingOffUntil)}
                     </Text>
                   )}
                 </HStack>

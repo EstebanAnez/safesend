@@ -38,6 +38,7 @@ const ctx = (over: Partial<PayoutContext> = {}): PayoutContext => ({
   payees: [textiles, cafe, pendingVendor],
   history: [],
   config: DEFAULT_RISK_CONFIG,
+  now: NOW,
   ...over,
 });
 
@@ -168,6 +169,69 @@ describe('checkPayout: HOLD', () => {
       ctx({ amountRelease: { by: 'Carla', why: 'trust me' } }),
     );
     expect(r.decision).toBe('HOLD');
+  });
+});
+
+describe('checkPayout: cooling-off after an address change (D32)', () => {
+  const HOURS = 3600;
+  const OLD = a('5555500000000000000000000000000000077777');
+  const changed = (method: 'signature' | 'manual', verifiedAt: number): Payee => ({
+    ...textiles,
+    verified: { address: TEXTILES, verifiedAt, method, previousAddress: OLD },
+  });
+  const row = { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(500) };
+
+  it('holds the new address for 48 hours, then allows it', () => {
+    const payees = [changed('signature', NOW), cafe];
+    const early = checkPayout(row, ctx({ payees, now: NOW + 3 * HOURS }));
+    expect(early.decision).toBe('HOLD');
+    expect(early.reasons[0]?.code).toBe('ADDRESS_COOLING_OFF');
+    expect(early.reasons[0]?.explanation).toMatch(/signatures from the old and new wallets/);
+    expect(early.reasons[0]?.explanation).toMatch(/Payable in about 45 hours\.$/);
+
+    const lastHour = checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS - 1 }));
+    expect(lastHour.reasons[0]?.explanation).toMatch(/about 1 hour\.$/);
+
+    expect(checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS })).decision).toBe('ALLOW');
+  });
+
+  it('applies to a manual re-verification too, and says so', () => {
+    const r = checkPayout(row, ctx({ payees: [changed('manual', NOW), cafe] }));
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.explanation).toMatch(/after a manual re-verification/);
+  });
+
+  it("never applies to a payee's first verification", () => {
+    expect(checkPayout(row, ctx({ now: NOW + 1 })).decision).toBe('ALLOW');
+  });
+
+  it('cannot be released like an amount HOLD', () => {
+    const r = checkPayout(
+      row,
+      ctx({
+        payees: [changed('signature', NOW), cafe],
+        amountRelease: { by: 'Carla', why: 'urgent' },
+      }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_COOLING_OFF');
+  });
+
+  it('the old address is no longer payable at all', () => {
+    const r = checkPayout(
+      { ...row, address: OLD },
+      ctx({ payees: [changed('signature', NOW), cafe] }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_NOT_VERIFIED');
+  });
+
+  it('a lookalike of the new address is still a BLOCK during cooling-off', () => {
+    const r = checkPayout(
+      { ...row, address: lookalikeOf(TEXTILES, 4, 4) },
+      ctx({ payees: [changed('signature', NOW), cafe] }),
+    );
+    expect(r.decision).toBe('BLOCK');
   });
 });
 
