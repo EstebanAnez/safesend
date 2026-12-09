@@ -705,6 +705,15 @@ serves the same result. Read-only; nothing is signed or sent.
   conservative: it can miss protection, never create false trust. Recognising EIP-3009
   authorizations is a possible follow-up.
 
+- **Its own limits, because a scan spends our RPC quota.** One scan is a Blockscout call plus up to
+  50 receipt reads on `BASE_SEPOLIA_RPC_URL`, the RPC that also confirms payouts. So `/api/scan`
+  doesn't share the vendor limiter: 5 scans a minute per IP, a global cap of 60 fresh scans a
+  minute, and a 60-second cache per address (`src/server/scanGuard.ts`; repeats are served from the
+  cache and don't count against the global cap). The limits live in memory, per server instance:
+  on several serverless instances the effective limits are a small multiple of these. That is
+  enough to stop a casual script from starving payout confirmation; a determined attacker with
+  many IPs is a reason for a separate RPC key, not a stronger in-memory limiter.
+
 **Observed on testnet (2026-12-08, not a measurement):** three busy wallets each had 19 to 27
 planted-looking dust entries and no look-alikes of their real counterparties. Testnet wallets are
 rarely targeted; a staged attack (S15) is the way to show a positive on stage.
