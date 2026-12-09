@@ -648,3 +648,26 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D38. A risk dashboard from the audit log
+
+**Rule.** `/business/insights` shows what the payout check decided: the number of checks, Allow,
+Hold and Block with their share, the deciding reason of every HOLD and BLOCK ranked by frequency,
+and the latest holds and blocks. It is computed in the browser from the public audit log's
+`payout-decision` entries by a pure function (`summarizeDecisions` in `src/payee/insights.ts`), so
+there is no new route, store method or data.
+
+**Why.** A payments risk team watches what its controls are doing: which rule fires most, whether
+blocks are rising, which payees keep getting held. The audit log already records every decision
+with its reason codes; the dashboard makes it readable at a glance.
+
+- **Checks, not payments.** Re-checking a row (after a release or a recovery) logs another
+  decision, and the dashboard counts it. It says so on the page rather than guessing which entries
+  are the same row.
+- **No "money saved".** Like every number in this project (EVAL.md), these are the demo's own
+  decisions, not fraud prevented, and the page says that too.
+- **Form.** Stat tiles for the four headline numbers, ranked horizontal bars in one hue for the
+  reasons (the decision is a labelled tag, never only a color), and a list for the latest stops.
+  Each bar carries its count and share as text.
+- **The deciding reason** is the first reason code, so a lookalike BLOCK counts once as a
+  lookalike. Both lookalike codes share one label.
