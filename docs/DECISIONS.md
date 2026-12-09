@@ -648,3 +648,25 @@ per forgotten tab, against the free tier's 500K a month.
 
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
+
+## D36. A visual fingerprint for every address
+
+**Rule.** Next to a full address, SafeSend shows a row of 8 colored cells derived from
+`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 10 CDS spectrum hues ×
+3 shades per cell, about 6.6 × 10¹¹ combinations. It appears in the lookalike comparison (candidate
+and verified address), the payee list (verified address) and each payout row.
+
+**Why.** A lookalike is built to match the characters people check: the first and last few. Its
+hash shares nothing with the real address, so its fingerprint looks completely different, and
+people compare colors faster than 40 hex characters. Wallets and explorers use identicons for the
+same reason.
+
+- **A recognition aid, never a trust signal.** It never changes a decision: an address with a
+  familiar-looking fingerprint is still checked character by character by the engine, and BLOCK
+  still has no override. Color is never the only signal: the cells are `aria-hidden` and always sit
+  next to the text address and the decision.
+- **Not collision-proof.** An attacker could grind for a partial color match, but matching both
+  ends of the text and 8 cells at once is far harder than matching the ends alone. We make no
+  claim that it stops anything; it is an extra cue.
+- **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
+  same address get the same fingerprint.

@@ -56,6 +56,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
+   lookalike that copies the first and last characters still looks different at a glance.
 
 ## How it compares
 

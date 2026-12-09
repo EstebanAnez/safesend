@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
 import { TextInput } from '@coinbase/cds-web/controls';
+import { getAddress, isAddress } from 'viem';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Link, Text } from '@coinbase/cds-web/typography';
@@ -11,6 +12,7 @@ import { formatUsdc } from '@/lib/amount';
 import type { CheckResultJson, ReasonJson } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
 import { AddressComparison } from '@/components/AddressComparison/AddressComparison';
+import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { DECISION_TAG } from './decisionTag';
 
 export interface BatchRow {
@@ -65,12 +67,17 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink }: Pro
                 {row.name}
               </Text>
             </HStack>
-            <Text as="p" font="label2" mono color="fgMuted">
-              {/^0x[0-9a-fA-F]{40}$/.test(row.address)
-                ? displayAddress(row.address as `0x${string}`)
-                : row.address}
-              {row.memo ? ` · ${row.memo}` : ''}
-            </Text>
+            <HStack gap={1} alignItems="center" flexWrap="wrap">
+              {isAddress(row.address, { strict: false }) && (
+                <AddressFingerprint address={getAddress(row.address)} />
+              )}
+              <Text as="p" font="label2" mono color="fgMuted">
+                {/^0x[0-9a-fA-F]{40}$/.test(row.address)
+                  ? displayAddress(row.address as `0x${string}`)
+                  : row.address}
+                {row.memo ? ` · ${row.memo}` : ''}
+              </Text>
+            </HStack>
             {lead && (
               <Text as="p" font="label2">
                 {lead.title}

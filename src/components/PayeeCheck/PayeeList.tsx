@@ -5,6 +5,7 @@ import { Button } from '@coinbase/cds-web/buttons';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
+import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { formatTime } from '@/lib/format';
 import type { PayeeView } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
@@ -46,9 +47,12 @@ export const PayeeList = memo(function PayeeList({
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
                   <Tag colorScheme={label.tone}>{label.text}</Tag>
                   {p.verifiedAddress && (
-                    <Text as="span" font="label2" mono color="fgMuted">
-                      {displayAddress(p.verifiedAddress)}
-                    </Text>
+                    <>
+                      <AddressFingerprint address={p.verifiedAddress} />
+                      <Text as="span" font="label2" mono color="fgMuted">
+                        {displayAddress(p.verifiedAddress)}
+                      </Text>
+                    </>
                   )}
                   {p.pendingAddress && (
                     <Text as="span" font="label2" mono color="fgMuted">
