@@ -28,7 +28,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'Researchers counted about 270 million address-poisoning attacks, with at least $83.8 million lost.',
       'And a “we changed our wallet” email looks exactly like a real change.',
     ],
-    targetSeconds: 45,
+    targetSeconds: 40,
   },
   {
     id: 'verify',
@@ -88,13 +88,14 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     href: '/business/payouts',
     doThis: [
       'Open “Why?” on the 2,400 USDC “URGENT prepayment” row.',
-      'Release it with an approver’s name and a reason.',
+      'Release it with an approver’s name and a reason. It stays on Hold.',
+      'Enter a different person as the second approver. Now it’s Allow.',
     ],
     say: [
       'Right address, but about ten times this supplier’s usual payment.',
-      'Only the amount can be released, and the release is logged with who and why.',
+      'Only the amount can be released. From 1,000 USDC it takes two different people, so pressuring one employee isn’t enough.',
     ],
-    targetSeconds: 45,
+    targetSeconds: 50,
   },
   {
     id: 'change',
@@ -108,7 +109,44 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'A genuine change needs both keys: the old wallet approves, the new one verifies.',
       'A lost wallet has a manual path, and it’s always shown as weaker.',
     ],
-    targetSeconds: 60,
+    targetSeconds: 50,
+  },
+  {
+    id: 'stolen-phone',
+    title: 'If the phone was stolen',
+    href: '/business',
+    doThis: [
+      'On Payouts, check a payment to the payee’s new address: it’s Hold, cooling off for 48 hours.',
+      'Back on Payees, open Messages, follow the “Was this you?” link and tap “No, this wasn’t me”.',
+      'The payee shows “Payouts frozen”.',
+    ],
+    say: [
+      'Two signatures stop an email, but not a thief holding the supplier’s real phone.',
+      'So a new address waits 48 hours, and the supplier is asked “was this you?”. One tap freezes every payout until the business calls them.',
+    ],
+    targetSeconds: 70,
+  },
+  {
+    id: 'scan',
+    title: 'Scan a real wallet',
+    href: '/business/scan',
+    doThis: ['Paste any Base Sepolia wallet address and scan it.'],
+    say: [
+      'The same engine, on a real wallet’s history read from the blockchain.',
+      'It shows who the wallet really paid, and which entries were planted by someone else.',
+    ],
+    targetSeconds: 40,
+  },
+  {
+    id: 'dashboard',
+    title: 'The risk dashboard',
+    href: '/business/insights',
+    doThis: ['Show the totals and the reasons checks were stopped.'],
+    say: [
+      'A risk team sees which rule fires most, from the audit log.',
+      'These are this demo’s own decisions, not money saved.',
+    ],
+    targetSeconds: 25,
   },
   {
     id: 'audit',
@@ -119,7 +157,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'Every verification, change, decision and release is logged with the engine version, and exports to CSV.',
       'Any payout tool can ask the same question before it sends, through one API call.',
     ],
-    targetSeconds: 40,
+    targetSeconds: 35,
   },
   {
     id: 'close',

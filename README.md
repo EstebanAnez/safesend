@@ -56,24 +56,24 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
-6. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
+6. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+   message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
+   them (D35). The demo shows the message on the dashboard instead of emailing it.
+7. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
+   Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
+   planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
+8. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
+   Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
+   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain.
+9. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
    lookalike that copies the first and last characters still looks different at a glance.
-7. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
-   D40): the live demo's talk track, step by step, with a rehearsal timer.
-8. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
-   D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
-   holds and blocks, all from the audit log.
-9. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
-   (after a forward check), never next to an unverified address, and never as a reason to trust.
-10. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
-    message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
-    them (D35). The demo shows the message on the dashboard instead of emailing it.
-11. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
-    Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
-    planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
-12. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
-    Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
-    SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain.
+10. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+    (after a forward check), never next to an unverified address, and never as a reason to trust.
+11. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
+    holds and blocks, all from the audit log.
+12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+    D40): the live demo's talk track, step by step, with a rehearsal timer.
 
 ## How it compares
 

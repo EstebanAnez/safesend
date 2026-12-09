@@ -26,7 +26,7 @@ test('presenter mode: steps move with buttons and arrow keys, and each opens its
   await page.getByLabel('Presenter passcode').press('ArrowRight');
   await expect(page.getByRole('heading', { level: 2, name: 'Verify a payee once' })).toBeVisible();
 
-  await page.getByRole('button', { name: '9. Close honestly' }).click();
+  await page.getByRole('button', { name: '12. Close honestly' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Close honestly' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next step' })).toBeDisabled();
 

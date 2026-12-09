@@ -649,108 +649,6 @@ per forgotten tab, against the free tier's 500K a month.
 **Not yet done:** the first real testnet payment (paused for approval and funding), and a manual
 signing test on a real phone.
 
-## D36. A visual fingerprint for every address
-
-**Rule.** Next to a full address, SafeSend shows a row of 8 colored cells derived from
-`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 10 CDS spectrum hues ×
-3 shades per cell, about 6.6 × 10¹¹ combinations. It appears in the lookalike comparison (candidate
-and verified address), the payee list (verified address) and each payout row.
-
-**Why.** A lookalike is built to match the characters people check: the first and last few. Its
-hash shares nothing with the real address, so its fingerprint looks completely different, and
-people compare colors faster than 40 hex characters. Wallets and explorers use identicons for the
-same reason.
-
-- **A recognition aid, never a trust signal.** It never changes a decision: an address with a
-  familiar-looking fingerprint is still checked character by character by the engine, and BLOCK
-  still has no override. Color is never the only signal: the cells are `aria-hidden` and always sit
-  next to the text address and the decision.
-- **Not collision-proof.** An attacker could grind for a partial color match, but matching both
-  ends of the text and 8 cells at once is far harder than matching the ends alone. We make no
-  claim that it stops anything; it is an extra cue.
-- **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
-  same address get the same fingerprint.
-
-## D40. Presenter mode for the stage demo
-
-**Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
-nine steps, each with the page to open, what to click and what to say, plus a rehearsal timer with
-a target per step (7:20 in all). The presenter keeps it on their own screen and opens each step's
-page in another tab or on the projector. The arrow keys move between steps (never while typing in
-a field), and it carries the presenter bar, so the passcode and **Reset demo** are on the same
-screen.
-
-**Why.** A live demo in front of reviewers has one chance. A written track keeps the story in
-order (problem, verify, batch, the emailed wallet, the lookalike, the amount, a real change, the
-log, an honest close), keeps every claim the one the docs can back, and makes rehearsal
-measurable.
-
-- **The script is data** (`src/fixtures/presenterScript.ts`), and a test checks that every step's
-  page exists and that every figure it says out loud ("270 million", "$83.8 million") appears in
-  the README, where it is sourced. A renamed page or an unsourced number fails CI.
-- **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
-  "stops".
-- **Only features on main.** Steps for the features in open PRs (cooling-off, alerts, EAS, wallet
-  scan, two approvers, the risk dashboard) are added as each one merges.
-
-## D38. A risk dashboard from the audit log
-
-**Rule.** `/business/insights` shows what the payout check decided: the number of checks, Allow,
-Hold and Block with their share, the deciding reason of every HOLD and BLOCK ranked by frequency,
-and the latest holds and blocks. It is computed in the browser from the public audit log's
-`payout-decision` entries by a pure function (`summarizeDecisions` in `src/payee/insights.ts`), so
-there is no new route, store method or data.
-
-**Why.** A payments risk team watches what its controls are doing: which rule fires most, whether
-blocks are rising, which payees keep getting held. The audit log already records every decision
-with its reason codes; the dashboard makes it readable at a glance.
-
-- **Checks, not payments.** Re-checking a row (after a release or a recovery) logs another
-  decision, and the dashboard counts it. It says so on the page rather than guessing which entries
-  are the same row.
-- **No "money saved".** Like every number in this project (EVAL.md), these are the demo's own
-  decisions, not fraud prevented, and the page says that too.
-- **Form.** Stat tiles for the four headline numbers, ranked horizontal bars in one hue for the
-  reasons (the decision is a labelled tag, never only a color), and a list for the latest stops.
-  Each bar carries its count and share as text.
-- **The deciding reason** is the first reason code, so a lookalike BLOCK counts once as a
-  lookalike. Both lookalike codes share one label.
-
-## D39. Basenames, display only
-
-**Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
-the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(its Basename)". It is
-never shown for an unverified address, never makes an address trusted, and never changes a
-decision.
-
-**Why display only.** Anyone can register a Basename, including one that reads like a supplier's
-("textiles-sucre.basetest.eth"). Showing a name next to an unverified or lookalike address would
-make a scam look legitimate; letting a name grant trust would replace a signature with something
-anyone can buy. Next to an address that already passed verification, though, a name the payee
-chose is a familiar cue that helps a person recognize it.
-
-**How the lookup works** (`src/risk/basename.ts`, `src/server/basenames.ts`, `GET /api/names`).
-Contracts checked onchain on Base Sepolia on 2026-12-08:
-
-- **Registry** `0x1493b2567056c2181630115660963E13A8E32735`: `owner(namehash("basetest.eth"))` is
-  the Basenames BaseRegistrar `0xa0c70ec36c010b55e3c434d6c6ebeec50c705794`.
-- **L2Resolver** `0x6533C94869D28fAA8dF77cc63f9e2b2D6Cf77eBA`: the resolver of registered names. It
-  stores primary names under the ENSIP-11 reverse node for Base Sepolia's coin type,
-  `namehash("<addr>.80014a34.reverse")` (0x80000000 | 84532). The older ReverseRegistrar's
-  `80002105.reverse` nodes were empty for the wallets tested.
-- **Forward check.** A reverse record is a claim anyone can write for their own address, naming
-  any string. A name is shown only if the registry's resolver for that name returns the same
-  address. Tested live: `karatum.basetest.eth` and `velvetvance.basetest.eth` round-trip; the USDC
-  contract has no name.
-- **Plain names only:** lowercase letters, digits and hyphens directly under `basetest.eth`. A name
-  with Unicode (a Cyrillic "а" looks like "a") or another parent is not shown.
-- **Failure is silent.** An RPC error or timeout means no name, never an error on screen. Results
-  are cached for 10 minutes per server instance. The route takes at most 25 addresses and is
-  rate-limited like the other open routes.
-
-**Seeing it.** The demo's seeded payees use synthetic addresses with no names, so a name appears
-only after a payee verifies with a wallet that has a primary `basetest.eth` name.
-
 ## D32. A 48-hour cooling-off period after an address change
 
 **Rule.** When a payee's verified address **replaces** an earlier one (a completed two-key change,
@@ -779,61 +677,6 @@ before money moves. It costs nothing when the change is genuine except a delay.
 **Open:** the length (48 hours) is a hypothesis borrowed from bank practice, not measured. A
 notification to the payee's previous contact during the wait (alert on change) would make it much
 stronger; planned separately.
-
-## D35. "Was this you?" alerts on address changes
-
-**Rule.** When a payee's verified wallet approves a move to a new address, or the payer re-verifies
-one manually after a lost wallet, SafeSend sends the payee a **"Was this you?"** message with a link
-(`/business/alert/:token`). If the payee answers **"No, this wasn't me"**:
-
-- **Every payout to them is HOLD** (`PAYEE_FROZEN`). It's not releasable, and lookalikes still BLOCK
-  first.
-- **The waiting change is cancelled,** so the new wallet can't complete it.
-- **Only the payer can unfreeze,** after calling the payee on a number they already had, with who and
-  how logged.
-
-"Yes, that was me" only records the answer.
-
-**Why.** Key continuity (D26) stops an email from changing a wallet, but not someone holding the
-payee's real phone, and not a payer talked into a manual re-verification. Banks text the customer
-when a payee's details change for the same reason. The message goes to a **contact the payer already
-had**, a channel the attacker doesn't control.
-
-- **Demo outbox.** The demo sends no email or SMS (it would cost money and need contact data). The
-  payer's dashboard shows the message that would be sent, with its link, behind the passcode. In
-  production it would go to the payee's email or phone on file.
-- **Tokens stay private.** The org state is public, so it carries only `frozen` and `alertsWaiting`.
-  The tokens come from a passcode route, and the alert link is rate-limited like an invite.
-- **Data.** `Payee.alerts` and `Payee.frozen` are stored with the payee (no new store methods).
-  Alerts expire after 7 days and take one answer.
-- **Audit.** Alert sent, confirmed, reported and unfrozen are all logged.
-
-**Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
-demo. An alert on first verification isn't sent, since there is no previous address to protect.
-
-## D37. Two people to release a large unusual amount
-
-**Rule.** An unusual-amount HOLD (D11, D25) of **1,000 USDC or more** is released only when **two
-different people** approve it (`TWO_PERSON_RELEASE_MIN`, `releaseComplete` in
-`src/payee/payout.ts`). The first approver gives their name and the reason; the row stays HOLD as
-`AMOUNT_NEEDS_SECOND_APPROVER` ("Approved by Carla, needs a second approver"). A second approver,
-whose name differs ignoring case and spacing, completes the release. Below 1,000 USDC one approver
-is still enough.
-
-**Why.** The amount HOLD is the one HOLD a person can lift, so it is where social engineering
-lands: a fake "CEO" email asking for an urgent prepayment needs only one convinced employee.
-Requiring a second person ("four eyes", dual control) is the standard control for payments in
-accounts payable, and it costs one more click only on large, unusual payouts.
-
-- **Only the amount.** Two approvers release nothing else: an address that isn't verified stays
-  HOLD, a frozen payee stays HOLD, and BLOCK still has no override.
-- **Logged.** The first approval is its own audit entry (`payout-release-approved`); the release
-  (`payout-released`) names both people. The same name twice is refused.
-- **Honest limit: names, not accounts.** The demo has one passcode for the payer, so an approver is
-  a typed name and one person could type two names. This is a process control with an audit trail,
-  not an authenticated one. A production version would tie each approval to a separate signed-in
-  user (or a separate wallet signature).
-- **Eval.** B-13 now has two approvers (ALLOW); B-23 is one approver alone on a 10× amount (HOLD).
 
 ## D33. Wallet scan: the engine on a real wallet's history
 
@@ -900,3 +743,160 @@ in the audit log.
 **Not yet done:** no stamp has been published on testnet yet. That needs the payer wallet with a
 little Base Sepolia ETH. Reading stamps back (for example a public "is this wallet verified by this
 payer?" check through the EAS GraphQL indexer) is a follow-up.
+
+## D35. "Was this you?" alerts on address changes
+
+**Rule.** When a payee's verified wallet approves a move to a new address, or the payer re-verifies
+one manually after a lost wallet, SafeSend sends the payee a **"Was this you?"** message with a link
+(`/business/alert/:token`). If the payee answers **"No, this wasn't me"**:
+
+- **Every payout to them is HOLD** (`PAYEE_FROZEN`). It's not releasable, and lookalikes still BLOCK
+  first.
+- **The waiting change is cancelled,** so the new wallet can't complete it.
+- **Only the payer can unfreeze,** after calling the payee on a number they already had, with who and
+  how logged.
+
+"Yes, that was me" only records the answer.
+
+**Why.** Key continuity (D26) stops an email from changing a wallet, but not someone holding the
+payee's real phone, and not a payer talked into a manual re-verification. Banks text the customer
+when a payee's details change for the same reason. The message goes to a **contact the payer already
+had**, a channel the attacker doesn't control.
+
+- **Demo outbox.** The demo sends no email or SMS (it would cost money and need contact data). The
+  payer's dashboard shows the message that would be sent, with its link, behind the passcode. In
+  production it would go to the payee's email or phone on file.
+- **Tokens stay private.** The org state is public, so it carries only `frozen` and `alertsWaiting`.
+  The tokens come from a passcode route, and the alert link is rate-limited like an invite.
+- **Data.** `Payee.alerts` and `Payee.frozen` are stored with the payee (no new store methods).
+  Alerts expire after 7 days and take one answer.
+- **Audit.** Alert sent, confirmed, reported and unfrozen are all logged.
+
+**Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
+demo. An alert on first verification isn't sent, since there is no previous address to protect.
+
+## D36. A visual fingerprint for every address
+
+**Rule.** Next to a full address, SafeSend shows a row of 8 colored cells derived from
+`keccak256` of the **whole** lowercase address (`src/risk/fingerprint.ts`): 10 CDS spectrum hues ×
+3 shades per cell, about 6.6 × 10¹¹ combinations. It appears in the lookalike comparison (candidate
+and verified address), the payee list (verified address) and each payout row.
+
+**Why.** A lookalike is built to match the characters people check: the first and last few. Its
+hash shares nothing with the real address, so its fingerprint looks completely different, and
+people compare colors faster than 40 hex characters. Wallets and explorers use identicons for the
+same reason.
+
+- **A recognition aid, never a trust signal.** It never changes a decision: an address with a
+  familiar-looking fingerprint is still checked character by character by the engine, and BLOCK
+  still has no override. Color is never the only signal: the cells are `aria-hidden` and always sit
+  next to the text address and the decision.
+- **Not collision-proof.** An attacker could grind for a partial color match, but matching both
+  ends of the text and 8 cells at once is far harder than matching the ends alone. We make no
+  claim that it stops anything; it is an extra cue.
+- **Case-insensitive,** like the addresses themselves: a checksummed and a lowercase copy of the
+  same address get the same fingerprint.
+
+## D37. Two people to release a large unusual amount
+
+**Rule.** An unusual-amount HOLD (D11, D25) of **1,000 USDC or more** is released only when **two
+different people** approve it (`TWO_PERSON_RELEASE_MIN`, `releaseComplete` in
+`src/payee/payout.ts`). The first approver gives their name and the reason; the row stays HOLD as
+`AMOUNT_NEEDS_SECOND_APPROVER` ("Approved by Carla, needs a second approver"). A second approver,
+whose name differs ignoring case and spacing, completes the release. Below 1,000 USDC one approver
+is still enough.
+
+**Why.** The amount HOLD is the one HOLD a person can lift, so it is where social engineering
+lands: a fake "CEO" email asking for an urgent prepayment needs only one convinced employee.
+Requiring a second person ("four eyes", dual control) is the standard control for payments in
+accounts payable, and it costs one more click only on large, unusual payouts.
+
+- **Only the amount.** Two approvers release nothing else: an address that isn't verified stays
+  HOLD, a frozen payee stays HOLD, and BLOCK still has no override.
+- **Logged.** The first approval is its own audit entry (`payout-release-approved`); the release
+  (`payout-released`) names both people. The same name twice is refused.
+- **Honest limit: names, not accounts.** The demo has one passcode for the payer, so an approver is
+  a typed name and one person could type two names. This is a process control with an audit trail,
+  not an authenticated one. A production version would tie each approval to a separate signed-in
+  user (or a separate wallet signature).
+- **Eval.** B-13 now has two approvers (ALLOW); B-23 is one approver alone on a 10× amount (HOLD).
+
+## D38. A risk dashboard from the audit log
+
+**Rule.** `/business/insights` shows what the payout check decided: the number of checks, Allow,
+Hold and Block with their share, the deciding reason of every HOLD and BLOCK ranked by frequency,
+and the latest holds and blocks. It is computed in the browser from the public audit log's
+`payout-decision` entries by a pure function (`summarizeDecisions` in `src/payee/insights.ts`), so
+there is no new route, store method or data.
+
+**Why.** A payments risk team watches what its controls are doing: which rule fires most, whether
+blocks are rising, which payees keep getting held. The audit log already records every decision
+with its reason codes; the dashboard makes it readable at a glance.
+
+- **Checks, not payments.** Re-checking a row (after a release or a recovery) logs another
+  decision, and the dashboard counts it. It says so on the page rather than guessing which entries
+  are the same row.
+- **No "money saved".** Like every number in this project (EVAL.md), these are the demo's own
+  decisions, not fraud prevented, and the page says that too.
+- **Form.** Stat tiles for the four headline numbers, ranked horizontal bars in one hue for the
+  reasons (the decision is a labelled tag, never only a color), and a list for the latest stops.
+  Each bar carries its count and share as text.
+- **The deciding reason** is the first reason code, so a lookalike BLOCK counts once as a
+  lookalike. Both lookalike codes share one label.
+
+## D39. Basenames, display only
+
+**Rule.** Next to a **verified** address, in the payee list and on ALLOW payout rows, SafeSend shows
+the wallet's primary Basename (e.g. `karatum.basetest.eth`), labelled "(its Basename)". It is
+never shown for an unverified address, never makes an address trusted, and never changes a
+decision.
+
+**Why display only.** Anyone can register a Basename, including one that reads like a supplier's
+("textiles-sucre.basetest.eth"). Showing a name next to an unverified or lookalike address would
+make a scam look legitimate; letting a name grant trust would replace a signature with something
+anyone can buy. Next to an address that already passed verification, though, a name the payee
+chose is a familiar cue that helps a person recognize it.
+
+**How the lookup works** (`src/risk/basename.ts`, `src/server/basenames.ts`, `GET /api/names`).
+Contracts checked onchain on Base Sepolia on 2026-12-08:
+
+- **Registry** `0x1493b2567056c2181630115660963E13A8E32735`: `owner(namehash("basetest.eth"))` is
+  the Basenames BaseRegistrar `0xa0c70ec36c010b55e3c434d6c6ebeec50c705794`.
+- **L2Resolver** `0x6533C94869D28fAA8dF77cc63f9e2b2D6Cf77eBA`: the resolver of registered names. It
+  stores primary names under the ENSIP-11 reverse node for Base Sepolia's coin type,
+  `namehash("<addr>.80014a34.reverse")` (0x80000000 | 84532). The older ReverseRegistrar's
+  `80002105.reverse` nodes were empty for the wallets tested.
+- **Forward check.** A reverse record is a claim anyone can write for their own address, naming
+  any string. A name is shown only if the registry's resolver for that name returns the same
+  address. Tested live: `karatum.basetest.eth` and `velvetvance.basetest.eth` round-trip; the USDC
+  contract has no name.
+- **Plain names only:** lowercase letters, digits and hyphens directly under `basetest.eth`. A name
+  with Unicode (a Cyrillic "а" looks like "a") or another parent is not shown.
+- **Failure is silent.** An RPC error or timeout means no name, never an error on screen. Results
+  are cached for 10 minutes per server instance. The route takes at most 25 addresses and is
+  rate-limited like the other open routes.
+
+**Seeing it.** The demo's seeded payees use synthetic addresses with no names, so a name appears
+only after a payee verifies with a wallet that has a primary `basetest.eth` name.
+
+## D40. Presenter mode for the stage demo
+
+**Rule.** `/business/present` (the **Present** link) is the talk track for a live demo (PRD B10):
+twelve steps, each with the page to open, what to click and what to say, plus a rehearsal timer with
+a target per step (9:20 in all). The presenter keeps it on their own screen and opens each step's
+page in another tab or on the projector. The arrow keys move between steps (never while typing in
+a field), and it carries the presenter bar, so the passcode and **Reset demo** are on the same
+screen.
+
+**Why.** A live demo in front of reviewers has one chance. A written track keeps the story in
+order (problem, verify, batch, the emailed wallet, the lookalike, the amount, a real change, a
+stolen phone, a wallet scan, the dashboard, the log, an honest close), keeps every claim the one
+the docs can back, and makes rehearsal measurable.
+
+- **The script is data** (`src/fixtures/presenterScript.ts`), and a test checks that every step's
+  page exists and that every figure it says out loud ("270 million", "$83.8 million") appears in
+  the README, where it is sourced. A renamed page or an unsourced number fails CI.
+- **It closes honestly:** testnet prototype, synthetic evaluation numbers, "helps catch", never
+  "stops".
+- **Covers every feature:** the stolen-phone story (cooling-off and "Was this you?"), two
+  approvers on the unusual amount, the wallet scan and the risk dashboard each have a step.

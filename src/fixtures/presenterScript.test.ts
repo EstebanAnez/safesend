@@ -34,8 +34,8 @@ describe('presenter script (D40)', () => {
     }
   });
 
-  it('keeps the talk under 8 minutes', () => {
-    expect(PRESENTER_TARGET_SECONDS).toBeLessThanOrEqual(8 * 60);
+  it('keeps the talk under 10 minutes', () => {
+    expect(PRESENTER_TARGET_SECONDS).toBeLessThanOrEqual(10 * 60);
   });
 
   it('clamps steps and formats the clock', () => {
