@@ -70,8 +70,8 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     href: '/business/payouts',
     doThis: [
       'Load the sample batch and check it.',
-      'Open “Why?” on the blocked Textiles Sucre row: same start and end, different middle.',
-      'Click “Pay Textiles Sucre SRL at their verified address instead”.',
+      'Show the blocked Textiles Sucre row, already open: same start and end, different middle.',
+      'Click “Send to Textiles Sucre SRL instead”.',
     ],
     say: [
       'Every row gets a decision, with the reason in plain words.',
@@ -141,7 +141,7 @@ export const PRESENTER_QA: readonly Omit<PresenterStep, 'targetSeconds' | 'fallb
     id: 'dashboard',
     title: 'The risk dashboard',
     href: '/business/insights',
-    doThis: ['Show the totals and the reasons checks were stopped.'],
+    doThis: ['Show the totals and the reasons checks were held or blocked.'],
     say: [
       'A risk team sees which rule fires most, from the audit log.',
       'These are this demo’s own decisions, not money saved.',

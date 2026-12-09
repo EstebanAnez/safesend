@@ -55,11 +55,14 @@ export function PayoutRowCard({
   basename,
   payableFrom,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  // A block shows why without a click; the other rows on demand.
+  const [toggled, setToggled] = useState<boolean | null>(null);
   const detailsId = useId();
   const r = row.result;
+  const open = toggled ?? r?.decision === 'BLOCK';
   const line = r ? decisionLine(r, row.address, payableFrom ?? null) : null;
   const lead = r?.reasons[0];
+  const lookalike = r?.reasons.find((x) => x.comparison);
   const amountHold = r?.decision === 'HOLD' && lead?.code === 'AMOUNT_UNUSUAL';
   const firstApproval =
     r?.decision === 'HOLD' && lead?.code === 'AMOUNT_NEEDS_SECOND_APPROVER'
@@ -123,14 +126,14 @@ export function PayoutRowCard({
             )}
           </VStack>
           <HStack gap={1} alignItems="center">
-            <Text as="p" font="headline">
+            <Text as="p" font="headline" tabularNumbers>
               {formatUsdc(row.amount)} USDC
             </Text>
             {r && (
               <Button
                 compact
                 variant="secondary"
-                onClick={() => setOpen((v) => !v)}
+                onClick={() => setToggled(!open)}
                 aria-expanded={open}
                 aria-controls={detailsId}
                 accessibilityLabel={`${open ? 'Hide' : 'Show'} reasons for ${row.name}, ${formatUsdc(row.amount)} USDC`}
@@ -145,16 +148,32 @@ export function PayoutRowCard({
         <div id={detailsId} hidden={!open}>
           {r && (
             <VStack gap={1.5} paddingTop={1}>
+              {lookalike?.comparison && (
+                <>
+                  <Text as="p" font="title4">
+                    {LOOKALIKE_LINE}
+                  </Text>
+                  <AddressComparison
+                    comparison={lookalike.comparison}
+                    candidateLabel="In this payout"
+                    anchorLabel={lookalike.imitatedName ?? 'Verified address'}
+                  />
+                </>
+              )}
+              {r.decision === 'BLOCK' && r.recoverTo && (
+                <Button
+                  block
+                  onClick={() => {
+                    setToggled(null);
+                    onRecover(row);
+                  }}
+                >
+                  Send to {r.recoverTo.name} instead
+                </Button>
+              )}
               {r.reasons.map((reason) => (
                 <ReasonView key={reason.code + reason.title} reason={reason} />
               ))}
-              {r.decision === 'BLOCK' && r.recoverTo && (
-                <Box>
-                  <Button onClick={() => onRecover(row)}>
-                    Pay {r.recoverTo.name} at their verified address instead
-                  </Button>
-                </Box>
-              )}
               {r.decision === 'BLOCK' && (
                 <Text as="p" font="label2" color="fgMuted">
                   A block can’t be released.
@@ -190,37 +209,23 @@ function ReasonView({ reason }: { reason: ReasonJson }) {
         ? 'warning'
         : 'informational';
   return (
-    <VStack gap={1}>
-      {reason.comparison && (
+    <Banner
+      variant={variant}
+      startIcon={variant === 'error' ? 'error' : variant === 'warning' ? 'warning' : 'info'}
+      startIconAccessibilityLabel={
+        variant === 'error' ? 'Do not send' : variant === 'warning' ? 'Needs approval' : 'Note'
+      }
+      styleVariant="contextual"
+      title={
         <Text as="p" font="label1">
-          {LOOKALIKE_LINE}
+          {reason.title}
         </Text>
-      )}
-      {reason.comparison && (
-        <AddressComparison
-          comparison={reason.comparison}
-          candidateLabel="In this payout"
-          anchorLabel={reason.imitatedName ?? 'Verified address'}
-        />
-      )}
-      <Banner
-        variant={variant}
-        startIcon={variant === 'error' ? 'error' : variant === 'warning' ? 'warning' : 'info'}
-        startIconAccessibilityLabel={
-          variant === 'error' ? 'Do not send' : variant === 'warning' ? 'Needs approval' : 'Note'
-        }
-        styleVariant="contextual"
-        title={
-          <Text as="p" font="label1">
-            {reason.title}
-          </Text>
-        }
-      >
-        <Text as="p" font="label2">
-          {reason.explanation}
-        </Text>
-      </Banner>
-    </VStack>
+      }
+    >
+      <Text as="p" font="label2">
+        {reason.explanation}
+      </Text>
+    </Banner>
   );
 }
 

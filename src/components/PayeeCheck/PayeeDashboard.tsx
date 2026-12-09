@@ -18,6 +18,7 @@ import { AddPayeeForm } from './AddPayeeForm';
 import { AlertOutbox } from './AlertOutbox';
 import { InviteCard } from './InviteCard';
 import { ManualReverifyForm } from './ManualReverifyForm';
+import { EmptyState, LoadingState } from '@/components/EmptyState/EmptyState';
 import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
 import { UnfreezeForm } from './UnfreezeForm';
@@ -265,7 +266,14 @@ export function PayeeDashboard() {
               {error}
             </Text>
           )}
-          {state.status === 'loading' && <Spinner size={2} accessibilityLabel="Loading payees" />}
+          {state.status === 'loading' && (
+            <LoadingState picture="confirmIDCard" label="Loading payees" />
+          )}
+          {state.status === 'success' && state.data.payees.length === 0 && (
+            <EmptyState picture="confirmIDCard" title="No payees yet">
+              Add your first payee and send them a link to verify their wallet.
+            </EmptyState>
+          )}
           {state.status === 'error' && (
             <Banner
               variant="error"
@@ -283,7 +291,7 @@ export function PayeeDashboard() {
               </Text>
             </Banner>
           )}
-          {state.status === 'success' && (
+          {state.status === 'success' && state.data.payees.length > 0 && (
             <PayeeList
               payees={state.data.payees}
               highlight={justVerified}

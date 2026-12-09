@@ -19,7 +19,7 @@ const MESSAGES: Record<ReverifyFailure, string> = {
   RECIPIENT_CHANGED: 'The recipient changed after you reviewed it. Review the send again.',
   AMOUNT_CHANGED: 'The amount changed after you reviewed it. Review the send again.',
   WRONG_NETWORK: 'Your wallet is not on Base Sepolia. Switch networks and review again.',
-  WRONG_TOKEN: 'This is not the official USDC contract. SafeSend stopped the send.',
+  WRONG_TOKEN: 'This is not the official USDC contract. SafeSend did not send it.',
   BLOCKED: 'A final check blocked this send. Review the reasons before trying again.',
   DECISION_CHANGED: 'The risk check changed since you reviewed it. Review the send again.',
   NOT_CONFIRMED: 'This send needs your confirmation first.',

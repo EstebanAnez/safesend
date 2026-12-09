@@ -26,7 +26,7 @@ test('demo: planted lookalike is blocked, recovery sends to the contact (simulat
   await page.getByRole('button', { name: 'Review send' }).click();
 
   // BLOCK with a reason and a character comparison.
-  await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeVisible();
   // exact: the live region also carries the reason, for screen readers.
   await expect(
     page.getByText('This address imitates Lucía (sister)', { exact: true }),
@@ -47,10 +47,10 @@ test('demo: planted lookalike is blocked, recovery sends to the contact (simulat
   await expect(page.getByText('First send to this address, and a large amount')).toBeHidden();
   // Every row of the grouped comparison says whose address it is, continuation rows included.
   for (const label of [
-    'You entered (characters 1–20)',
-    'You entered (characters 21–40)',
-    'Lucía (sister) (characters 1–20)',
-    'Lucía (sister) (characters 21–40)',
+    'You entered (1–20)',
+    'You entered (21–40)',
+    'Lucía (sister) (1–20)',
+    'Lucía (sister) (21–40)',
   ]) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
   }

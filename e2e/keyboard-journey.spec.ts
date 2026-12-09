@@ -72,7 +72,7 @@ test('keyboard only: planted lookalike is blocked, recovery sends to the contact
   await page.keyboard.press('Enter');
 
   // Focus moves to the decision; the live region gives the reason.
-  await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeFocused();
   await expect
     .poll(() => announcements(page))
     .toContainEqual(
@@ -168,7 +168,7 @@ test('keyboard only: "This is a different person" never resumes the blocked send
   await page.keyboard.press('Enter');
   await typeInto(page, page.getByLabel('Amount'), '50');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeFocused();
 
   await tabTo(page, page.getByRole('button', { name: 'This is a different person' }));
   await page.keyboard.press('Enter');

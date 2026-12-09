@@ -215,7 +215,7 @@ export function DemoJourney({ scenarioId }: { scenarioId: string }) {
       confirmationSatisfied: true,
     });
     if (!check.ok) {
-      goTo({ kind: 'notice', tone: 'warning', title: 'Send stopped', message: check.message });
+      goTo({ kind: 'notice', tone: 'warning', title: 'Send blocked', message: check.message });
       return;
     }
     if (testPending) recordTestSend(reviewedRecipient, step.intent.amount);

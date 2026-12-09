@@ -20,9 +20,9 @@ const display = Inter_Tight({
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
-const TITLE = 'SafeSend: Check before you send.';
+const TITLE = 'SafeSend: Confirmation of Payee for stablecoin payouts';
 const DESCRIPTION =
-  'Confirmation of Payee for stablecoin payouts. Every address is signed by its owner before money moves.';
+  'Check that a wallet belongs to your vendor before you pay it in USDC. Vendors verify their address with a free signature. Testnet prototype.';
 const OG_IMAGE = {
   url: '/brand/og-image.png',
   width: 1200,

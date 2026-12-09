@@ -17,7 +17,6 @@ import { checkChallengeAnswer } from '@/risk/confirmation';
 import type { Reason, RiskResult } from '@/risk/types';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
 import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
-import { BrandName } from '@/components/Logo/Logo';
 import { DECISION_LABEL, LOOKALIKE_LINE } from '@/components/DecisionBadge/decisionLabel';
 import {
   AddressComparison,
@@ -72,15 +71,11 @@ export function DecisionPanel({
   return (
     <VStack as="section" gap={2} aria-labelledby={headingId}>
       <Text as="h3" font="title3" id={headingId} {...FOCUS_ON_SHOW}>
-        {result.decision === 'BLOCK' ? (
-          <>
-            <BrandName /> stopped this send
-          </>
-        ) : result.decision === 'WARN' ? (
-          'Check before you send'
-        ) : (
-          'Ready to send'
-        )}
+        {result.decision === 'BLOCK'
+          ? 'This send is blocked'
+          : result.decision === 'WARN'
+            ? 'Check before you send'
+            : 'Ready to send'}
       </Text>
       {/* VOICE.md labels for the two states that stop or slow a send. ALLOW keeps "Ready to
           send": here it means a trusted contact or past recipient, not a payee who signed. */}
@@ -105,6 +100,13 @@ export function DecisionPanel({
           anchorLabel={anchorLabel(lookalike.evidence.anchor, names)}
           highlight={positions}
         />
+      )}
+
+      {/* The way out, right under the reason for the block. */}
+      {blocked && lookalike && (
+        <Button block onClick={() => onRecover(lookalike.evidence.anchor)}>
+          {recoveryLabel(lookalike.evidence.anchor, names)}
+        </Button>
       )}
 
       <VStack as="ul" gap={1.5} aria-label="Reasons for this decision">
@@ -170,11 +172,6 @@ export function DecisionPanel({
 
       {result.decision === 'BLOCK' && (
         <VStack gap={1}>
-          {lookalike && (
-            <Button block onClick={() => onRecover(lookalike.evidence.anchor)}>
-              {recoveryLabel(lookalike.evidence.anchor, names)}
-            </Button>
-          )}
           <Button block variant="secondary" onClick={onCancel}>
             Go back
           </Button>

@@ -50,7 +50,7 @@ for (const { id, name, amount, imitates } of [
     await suspicious.getByRole('button', { name: /Use address/ }).click();
     await review(page, amount);
 
-    await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeVisible();
     const reasons = page.getByRole('list', { name: 'Reasons for this decision' });
     await expect(reasons.getByText(new RegExp(`imitates ${imitates}`))).toBeVisible();
     await expect(page.getByText('Same start and end. Different middle.')).toBeVisible();
@@ -73,7 +73,7 @@ test('"my address changed": a pasted lookalike with nothing planted is still a B
   await page.getByLabel('Recipient address').fill(pasted ?? '');
   await review(page, '50');
 
-  await expect(page.getByRole('heading', { name: 'SafeSend stopped this send' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This send is blocked' })).toBeVisible();
   const reasons = page.getByRole('list', { name: 'Reasons for this decision' });
   await expect(
     reasons.getByText('This address looks like Lucía (sister), but it is not theirs', {

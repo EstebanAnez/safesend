@@ -1,6 +1,6 @@
 import { E2E_ADMIN_KEY } from '../playwright.config';
 import { DEMO_ATTACK, DEMO_ORG, verifiedAddress } from '../src/fixtures/payeeDemo';
-import { expect, test } from './fixtures';
+import { expect, openMenuOnPhone, test } from './fixtures';
 import { axe } from './payeeHelpers';
 
 test('payout check: the sample batch gets allow, hold and block, with recovery and a logged release', async ({
@@ -8,7 +8,9 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
 }) => {
   await page.goto('/business/payouts');
   await expect(page.getByRole('heading', { level: 1, name: 'Payout check' })).toBeVisible();
+  await openMenuOnPhone(page);
   await expect(page.getByRole('link', { name: 'Payouts' })).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
   await page.getByLabel('Presenter passcode').fill(E2E_ADMIN_KEY);
   await page.getByRole('button', { name: 'Load the sample batch' }).click();
   await page.getByRole('button', { name: 'Check 8 rows' }).click();
@@ -29,13 +31,11 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   const rows = page.getByRole('list', { name: 'Payout rows' }).getByRole('listitem');
   const blocked = rows.filter({ hasText: 'address from email of Dec 6' });
   await expect(blocked.getByText('Do not send', { exact: true })).toBeVisible();
-  await blocked.getByRole('button', { name: /Show reasons for Textiles Sucre SRL/ }).click();
+  // Open without a click: a block always shows why.
   await expect(blocked.getByText('Same start and end. Different middle.')).toBeVisible();
   await expect(blocked.getByText('A block can’t be released.')).toBeVisible();
   await axe(page);
-  await blocked
-    .getByRole('button', { name: 'Pay Textiles Sucre SRL at their verified address instead' })
-    .click();
+  await blocked.getByRole('button', { name: 'Send to Textiles Sucre SRL instead' }).click();
   await expect(blocked.getByText('Verified payee', { exact: true })).toBeVisible();
 
   // The unusual amount: only an approver's note releases it.

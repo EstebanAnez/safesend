@@ -20,6 +20,17 @@ interface Props {
 }
 
 type Position = CharacterComparison['positions'][number];
+type Tone = 'candidate' | 'anchor';
+
+/** Large, but 20 characters still fit on one line of a 360 px phone. */
+const CHAR_SIZE = {
+  font: 'title3',
+  fontSize: { base: 'title3', desktop: 'title2' },
+  lineHeight: { base: 'title3', desktop: 'title2' },
+} as const;
+/** Holds the "0x" column's width on the second line. */
+const HIDDEN = { visibility: 'hidden' } as const;
+const NONE: ReadonlySet<number> = new Set();
 
 /**
  * The hero of SafeSend: why this address is not the person you think.
@@ -28,11 +39,12 @@ type Position = CharacterComparison['positions'][number];
  * 1. A plain sentence ("Same start and end. Different middle.").
  * 2. A 40-cell strip: hollow cells match, solid cells differ. Shape, not only
  *    color, carries the meaning; the ends look the same, the middle doesn't.
- * 3. The two addresses aligned in groups of 4, two lines each, differing
- *    characters bold and underlined on a tinted background.
+ * 3. The two addresses, large, one above the other in groups of 4, each with
+ *    its fingerprint. Differing characters are bold and underlined, and tinted
+ *    in the suspect address.
  *
- * Screen readers get the sentence plus a text description; the visual strip
- * and grid are aria-hidden duplicates of that information.
+ * Screen readers get the sentence and both full addresses; the strip is an
+ * aria-hidden duplicate.
  */
 export const AddressComparison = memo(function AddressComparison({
   comparison,
@@ -50,7 +62,7 @@ export const AddressComparison = memo(function AddressComparison({
   return (
     <VStack
       gap={2}
-      padding={2}
+      padding={{ base: 1.5, tablet: 2, desktop: 2 }}
       borderRadius={400}
       bordered
       background="bg"
@@ -59,7 +71,7 @@ export const AddressComparison = memo(function AddressComparison({
       aria-label={`Address comparison: ${candidateLabel} versus ${anchorLabel}`}
     >
       <VStack gap={0.5}>
-        <Text as="p" font="headline">
+        <Text as="p" font="title3">
           Same start and end. Different middle.
         </Text>
         <Text as="p" font="body" color="fgMuted" id={descId}>
@@ -71,53 +83,41 @@ export const AddressComparison = memo(function AddressComparison({
 
       <MatchStrip positions={comparison.positions} />
 
-      <VStack gap={1.5} aria-hidden="true">
-        <HStack gap={2} flexWrap="wrap">
-          <Legend swatch="solid" label="Different" />
-          <Legend swatch="hollow" label="Same" />
-        </HStack>
+      <HStack gap={2} flexWrap="wrap" aria-hidden="true">
+        <Legend swatch="solid" label="Different" />
+        <Legend swatch="hollow" label="Same" />
+      </HStack>
+
+      {/* One image to a screen reader, named with both full addresses; spelling out 80
+          styled characters one by one helps nobody. */}
+      <VStack
+        gap={2}
+        role="img"
+        aria-label={`${candidateLabel}: ${comparison.candidate}. ${anchorLabel}: ${comparison.anchor}.`}
+      >
         {lines.map((groups, lineIndex) => (
-          <VStack key={lineIndex} gap={0.25}>
+          <VStack key={lineIndex} gap={1}>
             {/* Every row is labelled, continuation rows included, so the two are never confused. */}
             <AddressLine
+              address={comparison.candidate}
               label={rowLabel(candidateLabel, groups)}
               groups={groups}
               pick={(p) => p.candidate}
-              emphasize
+              tone="candidate"
               highlighted={highlighted}
-              prefix={lineIndex === 0 ? '0x' : '  '}
+              prefix={lineIndex === 0}
             />
             <AddressLine
+              address={comparison.anchor}
               label={rowLabel(anchorLabel, groups)}
               groups={groups}
               pick={(p) => p.anchor}
-              emphasize={false}
-              highlighted={new Set()}
-              prefix={lineIndex === 0 ? '0x' : '  '}
+              tone="anchor"
+              highlighted={NONE}
+              prefix={lineIndex === 0}
             />
           </VStack>
         ))}
-      </VStack>
-
-      <VStack gap={0.5}>
-        <HStack gap={1} alignItems="center">
-          <AddressFingerprint address={comparison.candidate} />
-          <Text as="p" font="label2" color="fgMuted">
-            {candidateLabel}
-          </Text>
-        </HStack>
-        <Text as="p" mono font="label2" color="fg">
-          {comparison.candidate}
-        </Text>
-        <HStack gap={1} alignItems="center">
-          <AddressFingerprint address={comparison.anchor} />
-          <Text as="p" font="label2" color="fgMuted">
-            {anchorLabel}
-          </Text>
-        </HStack>
-        <Text as="p" mono font="label2" color="fg">
-          {comparison.anchor}
-        </Text>
       </VStack>
     </VStack>
   );
@@ -159,39 +159,43 @@ function MatchStrip({ positions }: { positions: readonly Position[] }) {
 }
 
 function AddressLine({
+  address,
   label,
   groups,
   pick,
-  emphasize,
+  tone,
   highlighted,
   prefix,
 }: {
+  address: Address;
   label: string;
   groups: readonly (readonly Position[])[];
   pick: (p: Position) => string;
-  emphasize: boolean;
+  tone: Tone;
   highlighted: ReadonlySet<number>;
-  prefix: string;
+  prefix: boolean;
 }) {
   return (
-    <VStack gap={0}>
-      {label && (
+    <VStack gap={0.25}>
+      <HStack gap={1} alignItems="center">
+        <AddressFingerprint address={address} />
         <Text font="label2" color="fgMuted">
           {label}
         </Text>
-      )}
-      <HStack gap={1} flexWrap="wrap" alignItems="baseline">
-        <Text mono font="title3" color="fgMuted">
-          {prefix}
+      </HStack>
+      {/* Never wraps, so every character sits right above or below its counterpart. */}
+      <HStack gap={0.5} alignItems="baseline">
+        <Text mono {...CHAR_SIZE} color="fgMuted" style={prefix ? undefined : HIDDEN}>
+          0x
         </Text>
         {groups.map((group, g) => (
-          <Text key={g} mono font="title3" color={emphasize ? 'fg' : 'fgMuted'}>
+          <Text key={g} mono {...CHAR_SIZE} color="fgMuted">
             {group.map((p) => (
               <Char
                 key={p.index}
                 char={pick(p)}
                 differs={!p.match}
-                emphasize={emphasize}
+                tone={tone}
                 highlighted={highlighted.has(p.index)}
               />
             ))}
@@ -202,26 +206,39 @@ function AddressLine({
   );
 }
 
+/** A character that differs is bold and underlined in both rows, and tinted in the suspect one. */
 function Char({
   char,
   differs,
-  emphasize,
+  tone,
   highlighted,
 }: {
   char: string;
   differs: boolean;
-  emphasize: boolean;
+  tone: Tone;
   highlighted: boolean;
 }) {
   let node = <>{char}</>;
-  if (differs && emphasize) {
-    node = (
-      <Box as="span" display="inline" background="bgNegativeWash" borderRadius={100}>
-        <Text as="span" mono font="title3" color="fgNegative" underline>
-          {char}
-        </Text>
-      </Box>
+  if (differs) {
+    const text = (
+      <Text
+        as="span"
+        font="inherit"
+        fontWeight="title1"
+        color={tone === 'candidate' ? 'fgNegative' : 'fg'}
+        underline
+      >
+        {char}
+      </Text>
     );
+    node =
+      tone === 'candidate' ? (
+        <Box as="span" display="inline" background="bgNegativeWash" borderRadius={100}>
+          {text}
+        </Box>
+      ) : (
+        text
+      );
   }
   if (!highlighted) return node;
   return (
@@ -255,13 +272,13 @@ function Legend({ swatch, label }: { swatch: 'solid' | 'hollow'; label: string }
   );
 }
 
-/** "You entered (characters 1–20)": 1-based hex positions, not counting "0x". */
+/** "You entered (1–20)": 1-based hex positions, not counting "0x". */
 function rowLabel(who: string, groups: readonly (readonly Position[])[]): string {
   const flat = groups.flat();
   const first = flat[0];
   const last = flat[flat.length - 1];
   if (!first || !last) return who;
-  return `${who} (characters ${first.index + 1}–${last.index + 1})`;
+  return `${who} (${first.index + 1}–${last.index + 1})`;
 }
 
 function chunk<T>(xs: readonly T[], size: number): T[][] {

@@ -19,7 +19,16 @@ export type StatusTone = keyof typeof STYLE;
  * send decision (a scan finding, a frozen payee), so they don't borrow a
  * decision's label. The icon is decorative; the words carry the meaning.
  */
-export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }) {
+export function StatusBadge({
+  tone,
+  label,
+  icon = true,
+}: {
+  tone: StatusTone;
+  label: string;
+  /** Off where the badge is on first paint, to keep the icon font off it (D20). */
+  icon?: boolean;
+}) {
   const s = STYLE[tone];
   return (
     <HStack
@@ -34,7 +43,7 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
       bordered
       borderColor={s.fg}
     >
-      <Icon name={s.icon} size="xs" color={s.fg} aria-hidden />
+      {icon && <Icon name={s.icon} size="xs" color={s.fg} aria-hidden />}
       <Text as="span" font="label1" color={s.fg}>
         {label}
       </Text>
@@ -46,7 +55,21 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
  * A decision as VOICE.md names it: its own icon, label and status color. The
  * label carries the meaning; color is never the only signal.
  */
-export function DecisionBadge({ decision, count }: { decision: DecisionKind; count?: number }) {
+export function DecisionBadge({
+  decision,
+  count,
+  icon = true,
+}: {
+  decision: DecisionKind;
+  count?: number;
+  icon?: boolean;
+}) {
   const label = DECISION_LABEL[decision].label;
-  return <StatusBadge tone={decision} label={count === undefined ? label : `${count} ${label}`} />;
+  return (
+    <StatusBadge
+      tone={decision}
+      label={count === undefined ? label : `${count} ${label}`}
+      icon={icon}
+    />
+  );
 }

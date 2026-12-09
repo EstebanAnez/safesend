@@ -1,5 +1,5 @@
 import { E2E_ADMIN_KEY } from '../playwright.config';
-import { expect, test } from './fixtures';
+import { expect, openMenuOnPhone, test } from './fixtures';
 import { axe } from './payeeHelpers';
 
 test('risk dashboard: checked rows show up as decisions and stop reasons (D38)', async ({
@@ -13,12 +13,15 @@ test('risk dashboard: checked rows show up as decisions and stop reasons (D38)',
     page.getByRole('status').filter({ hasText: 'Allowed total' }).getByText('1 Do not send'),
   ).toBeVisible();
 
+  await openMenuOnPhone(page);
   await page.getByRole('link', { name: 'Risk dashboard' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Risk dashboard' })).toBeVisible();
+  await openMenuOnPhone(page);
   await expect(page.getByRole('link', { name: 'Risk dashboard' })).toHaveAttribute(
     'aria-current',
     'page',
   );
+  await page.keyboard.press('Escape');
   // Other tests share the server, so check what this batch adds, not exact totals.
   const reasons = page.getByRole('list', { name: 'Reasons, most frequent first' });
   await expect(reasons.getByText('Lookalike of a verified payee')).toBeVisible();

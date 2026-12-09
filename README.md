@@ -46,11 +46,11 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    shown as weaker.
 3. **Check every payout row,** from a CSV or typed in:
 
-| Decision  | When                                                                                                                                                                                                                      | Can it be released?                                                                          |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Allow** | A verified payee at the exact address they verified                                                                                                                                                                       | n/a                                                                                          |
-| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; a payee who reported a change as "not me"; an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
-| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                                                              | **Never.** One click pays the verified address instead                                       |
+| Decision           | When                                                                                                                                                                                                                      | Can it be released?                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Verified payee** | A verified payee at the exact address they verified                                                                                                                                                                       | n/a                                                                                          |
+| **Needs approval** | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; a payee who reported a change as "not me"; an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
+| **Do not send**    | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                                                              | **Never.** One click pays the verified address instead                                       |
 
 4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
    ([/business/api](https://safesend-one.vercel.app/business/api)).
@@ -71,7 +71,7 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
 10. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
     (after a forward check), never next to an unverified address, and never as a reason to trust.
 11. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
-    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
+    D38): how many checks were allowed, held and blocked, which rule caught them, and the latest
     holds and blocks, all from the audit log.
 12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
     D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.

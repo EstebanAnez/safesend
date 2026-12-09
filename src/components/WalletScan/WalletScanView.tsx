@@ -18,6 +18,7 @@ import { parseAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import { techniqueText } from '@/risk/scan';
 import type { ScanEntryJson, WalletScanJson } from '@/risk/scan';
+import { EmptyState, LoadingState } from '@/components/EmptyState/EmptyState';
 import { StatusBadge } from '@/components/DecisionBadge/DecisionBadge';
 
 /**
@@ -74,9 +75,10 @@ export function WalletScanView() {
 
       <div aria-live="polite">
         {state.status === 'loading' && (
-          <Text as="p" font="body" color="fgMuted">
-            Reading transfers from the block explorer and checking who signed each one…
-          </Text>
+          <LoadingState
+            picture="notificationHubAnalysis"
+            label="Reading transfers and checking who signed each one"
+          />
         )}
         {state.status === 'error' && (
           <Banner
@@ -98,7 +100,14 @@ export function WalletScanView() {
         {state.status === 'success' && <Summary data={state.data} />}
       </div>
 
-      {state.status === 'success' && <Results data={state.data} />}
+      {state.status === 'success' &&
+        (state.data.counts.transfers === 0 ? (
+          <EmptyState picture="notificationHubAnalysis" title="Nothing to compare">
+            SafeSend read no token transfers for this wallet on Base Sepolia.
+          </EmptyState>
+        ) : (
+          <Results data={state.data} />
+        ))}
     </VStack>
   );
 }
@@ -120,11 +129,11 @@ function Summary({ data }: { data: WalletScanJson }) {
         <Text as="span" font="body" mono>
           {displayAddress(data.wallet)}
         </Text>
-        . {counts.suspiciousOrigin} more planted-looking{' '}
-        {counts.suspiciousOrigin === 1 ? 'entry imitates' : 'entries imitate'} nobody this wallet
-        verifiably dealt with. {counts.signerUnknown} {counts.signerUnknown === 1 ? 'has' : 'have'}{' '}
-        no known signer (for example gasless transfers sent by a relayer), so they can’t count as
-        payments this wallet made.
+        .{' '}
+        {counts.suspiciousOrigin > 0 &&
+          `${counts.suspiciousOrigin} more ${counts.suspiciousOrigin === 1 ? 'entry looks planted but imitates' : 'entries look planted but imitate'} nobody this wallet verifiably dealt with. `}
+        {counts.signerUnknown > 0 &&
+          `${counts.signerUnknown} ${counts.signerUnknown === 1 ? 'has' : 'have'} no known signer (for example gasless transfers sent by a relayer), so they can’t count as payments this wallet made.`}
       </Text>
       <Text as="p" font="label2" color="fgMuted">
         {data.coverage.kind === 'partial'
