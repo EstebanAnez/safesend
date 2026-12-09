@@ -46,16 +46,35 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    shown as weaker.
 3. **Check every payout row,** from a CSV or typed in:
 
-| Decision  | When                                                                                                                  | Can it be released?                                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Allow** | A verified payee at the exact address they verified                                                                   | n/a                                                    |
-| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); an unusual amount | Only the amount, by an approver with a logged note     |
-| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                          | **Never.** One click pays the verified address instead |
+| Decision  | When                                                                                                                                                                                                                      | Can it be released?                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Allow** | A verified payee at the exact address they verified                                                                                                                                                                       | n/a                                                                                          |
+| **Hold**  | Unknown or unverified payee; an address that isn't the verified one ("An email can't change this"); a new address in its 48-hour cooling-off after a change; a payee who reported a change as "not me"; an unusual amount | Only the amount, by an approver with a logged note (two different approvers from 1,000 USDC) |
+| **Block** | A lookalike of any verified payee (with the character comparison), or an invalid destination                                                                                                                              | **Never.** One click pays the verified address instead                                       |
 
 4. **An API any payout tool can call** before it sends: `POST /api/v1/check`
    ([/business/api](https://safesend-one.vercel.app/business/api)).
 5. **An audit log** of every verification, change, decision (with the engine version) and release,
    exportable as CSV.
+6. **"Was this you?" alerts:** an address change (or a manual re-verification) sends the payee a
+   message with a link. If they answer "this wasn't me", their payouts freeze until the payer calls
+   them (D35). The demo shows the message on the dashboard instead of emailing it.
+7. **A wallet scan** ([/business/scan](https://safesend-one.vercel.app/business/scan)): paste any
+   Base Sepolia wallet and see who it verifiably paid and which entries in its real history are
+   planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
+8. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
+   Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
+   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain (the payee is a
+   salted hash), but the stamp publicly and permanently links the payer and payee wallets.
+9. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
+   lookalike that copies the first and last characters still looks different at a glance.
+10. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
+    (after a forward check), never next to an unverified address, and never as a reason to trust.
+11. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+    D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
+    holds and blocks, all from the audit log.
+12. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
+    D40): the live demo’s talk track, step by step, with a rehearsal timer, a fallback for the payment and a Q&A list.
 
 ## How it compares
 
@@ -195,6 +214,8 @@ Server-only environment variables (none are `NEXT_PUBLIC_`):
   public RPC is used without it).
 - `DEMO_PAYER_ADDRESS`: the demo org's payer wallet (a public address; a synthetic placeholder
   without it).
+- `DEMO_BATCH_TOTAL_USDC`: the most the sample batch adds up to (default 24), so the payer can
+  pay it (D42).
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`: Upstash Redis, used only on Vercel Production. Local
   runs, tests and previews use memory.
 

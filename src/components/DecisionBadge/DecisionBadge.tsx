@@ -11,14 +11,16 @@ const STYLE = {
   BLOCK: { icon: 'error', fg: 'fgNegative', bg: 'bgNegativeWash' },
 } as const;
 
+export type StatusTone = keyof typeof STYLE;
+
 /**
- * A decision as VOICE.md names it: its own icon, label and status color
- * (--ss-allow, --ss-warn (HOLD and WARN), --ss-block through the CDS theme), never the brand
- * teal. The label carries the meaning; the icon is decorative and color is never
- * the only signal.
+ * A status in the decision colors (--ss-allow, --ss-warn, --ss-block through the
+ * CDS theme), never the brand teal, with its own words. For states that aren't a
+ * send decision (a scan finding, a frozen payee), so they don't borrow a
+ * decision's label. The icon is decorative; the words carry the meaning.
  */
-export function DecisionBadge({ decision, count }: { decision: DecisionKind; count?: number }) {
-  const s = STYLE[decision];
+export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }) {
+  const s = STYLE[tone];
   return (
     <HStack
       as="span"
@@ -34,10 +36,17 @@ export function DecisionBadge({ decision, count }: { decision: DecisionKind; cou
     >
       <Icon name={s.icon} size="xs" color={s.fg} aria-hidden />
       <Text as="span" font="label1" color={s.fg}>
-        {count === undefined
-          ? DECISION_LABEL[decision].label
-          : `${count} ${DECISION_LABEL[decision].label}`}
+        {label}
       </Text>
     </HStack>
   );
+}
+
+/**
+ * A decision as VOICE.md names it: its own icon, label and status color. The
+ * label carries the meaning; color is never the only signal.
+ */
+export function DecisionBadge({ decision, count }: { decision: DecisionKind; count?: number }) {
+  const label = DECISION_LABEL[decision].label;
+  return <StatusBadge tone={decision} label={count === undefined ? label : `${count} ${label}`} />;
 }

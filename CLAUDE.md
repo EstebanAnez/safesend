@@ -145,6 +145,13 @@ Commands:
 | S8 (optional)         | Attack staging script on testnet. **Pause before running it**                                                                                                                                                                                                                                                                                                                              |
 | **Payee Check (D25)** | Pivot to Confirmation of Payee for stablecoin payouts. Order: S9 foundations (done), S10 payees and verification (done), S11 change of address (done), S12 payout check and API (done), S14 docs (done), S13 execution (code done, D31; **first onchain payment paused for approval**), then P1 (S15 stage attack, S16 /business/live, S17 demo script) and P2 (S18 mainnet feed, S19 EAS) |
 
+**Added by Ameya (D32 to D40):** 48-hour cooling-off after an address change (D32), wallet scan at
+`/business/scan` (D33), EAS attestations published from the payer wallet (D34; the first live stamp
+needs a funded payer wallet, **pause before it**), "Was this you?" alerts and payee freeze (D35),
+address fingerprints (D36), two approvers to release an amount HOLD from 1,000 USDC (D37), risk
+dashboard at `/business/insights` (D38), Basenames display only (D39), presenter mode at
+`/business/present` (D40).
+
 ## Open decisions and known gaps
 
 - **Remaining known gaps** (V2-C05 was closed by D23):

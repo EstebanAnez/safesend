@@ -18,7 +18,7 @@ import type { Reason, RiskResult } from '@/risk/types';
 import { FOCUS_ON_SHOW } from '@/components/a11y/focus';
 import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
 import { BrandName } from '@/components/Logo/Logo';
-import { LOOKALIKE_LINE } from '@/components/DecisionBadge/decisionLabel';
+import { DECISION_LABEL, LOOKALIKE_LINE } from '@/components/DecisionBadge/decisionLabel';
 import {
   AddressComparison,
   AddressWithHighlights,
@@ -199,6 +199,11 @@ export function DecisionPanel({
         />
       )}
 
+      {result.decision === 'WARN' && recipient && positions && (
+        <Text as="p" font="body">
+          {DECISION_LABEL.WARN.line}
+        </Text>
+      )}
       {result.decision === 'WARN' && recipient && positions && (
         <MiddleCharacterConfirmation
           recipient={recipient}

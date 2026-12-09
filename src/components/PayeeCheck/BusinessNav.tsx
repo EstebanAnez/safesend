@@ -8,8 +8,11 @@ import { Text } from '@coinbase/cds-web/typography';
 const LINKS = [
   { href: '/business', label: 'Payees' },
   { href: '/business/payouts', label: 'Payouts' },
+  { href: '/business/insights', label: 'Risk dashboard' },
   { href: '/business/audit', label: 'Audit log' },
+  { href: '/business/scan', label: 'Wallet scan' },
   { href: '/business/api', label: 'API' },
+  { href: '/business/present', label: 'Present' },
 ] as const;
 
 /** Payee Check sections. The current page is marked for assistive tech, not only by color. */

@@ -1,5 +1,7 @@
-import type { Address } from 'viem';
+import type { Address, Hex } from 'viem';
 import type { CharacterComparison } from '@/risk/types';
+import { coolingOffEndsAt } from './continuity';
+import { easscanUrl } from './attestation';
 import type { PayoutDecision, PayoutReason } from './payout';
 import type { Invite, Org, Payee, VerificationMethod } from './types';
 
@@ -15,6 +17,16 @@ export interface PayeeView {
   method: VerificationMethod | null;
   pendingAddress: Address | null;
   expectedAddress: Address | null;
+  /** Unix seconds: when a replaced address can first be paid (D32), or null. */
+  coolingOffUntil: number | null;
+  /** The payee answered "this wasn't me" to an address-change alert (D35). */
+  frozen: boolean;
+  /** "Was this you?" alerts not yet answered. Tokens stay out of this public view. */
+  alertsWaiting: number;
+  /** The onchain stamp of this verification, if published (D34). */
+  attestation: { uid: Hex; url: string } | null;
+  /** Stamps of addresses this payee no longer uses, still valid onchain until revoked. */
+  staleAttestations: { uid: Hex; address: Address; url: string }[];
 }
 
 export interface OrgState {
@@ -33,6 +45,17 @@ export function payeeView(p: Payee): PayeeView {
     method: p.verified?.method ?? null,
     pendingAddress: p.pendingChange?.newAddress ?? null,
     expectedAddress: p.expectedAddress ?? null,
+    coolingOffUntil: coolingOffEndsAt(p),
+    frozen: Boolean(p.frozen),
+    alertsWaiting: (p.alerts ?? []).filter((a) => a.response === null).length,
+    attestation: p.verified?.attestation
+      ? { uid: p.verified.attestation.uid, url: easscanUrl(p.verified.attestation.uid) }
+      : null,
+    staleAttestations: (p.staleAttestations ?? []).map((s) => ({
+      uid: s.uid,
+      address: s.address,
+      url: easscanUrl(s.uid),
+    })),
   };
 }
 

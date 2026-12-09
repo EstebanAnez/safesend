@@ -63,4 +63,21 @@ describe('decisionLine: the VOICE.md line only where it is true', () => {
       decisionLine(result({ decision: 'BLOCK' }, 'WRONG_TOKEN'), VERIFIED.toUpperCase()),
     ).toBeNull();
   });
+
+  it('holds an approval cannot clear get their own line, and cooling-off says when (UTC)', () => {
+    const hold = (code: string) => result({ decision: 'HOLD' }, code);
+    const at = Date.UTC(2027, 0, 17, 8, 0) / 1000;
+    expect(decisionLine(hold('ADDRESS_COOLING_OFF'), VERIFIED, at)).toBe(
+      "New address. Payable from 17 Jan 2027, 08:00 UTC if the payee doesn't report it.",
+    );
+    expect(decisionLine(hold('ADDRESS_COOLING_OFF'), VERIFIED)).toMatch(
+      /48 hours after the change/,
+    );
+    expect(decisionLine(hold('AMOUNT_NEEDS_SECOND_APPROVER'), VERIFIED)).toMatch(/second teammate/);
+    expect(decisionLine(hold('PAYEE_FROZEN'), VERIFIED)).toMatch(/wasn't them/);
+    // None of them claims a teammate or the old wallet can approve it.
+    for (const code of ['ADDRESS_COOLING_OFF', 'PAYEE_FROZEN']) {
+      expect(decisionLine(hold(code), VERIFIED)).not.toBe(DECISION_LABEL.HOLD.line);
+    }
+  });
 });

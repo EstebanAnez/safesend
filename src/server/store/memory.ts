@@ -9,6 +9,7 @@ export class MemoryPayeeStore implements PayeeStore {
   private audit = new Map<string, AuditEvent[]>();
   private payouts = new Map<string, { payeeId: string; amount: bigint }[]>();
   private claimedTx = new Set<string>();
+  private claimedAlerts = new Set<string>();
 
   async getOrg(orgId: string) {
     return this.orgs.get(orgId) ?? null;
@@ -58,6 +59,11 @@ export class MemoryPayeeStore implements PayeeStore {
     const h = txHash.toLowerCase();
     if (this.claimedTx.has(h)) return false;
     this.claimedTx.add(h);
+    return true;
+  }
+  async claimAlertAnswer(token: string) {
+    if (this.claimedAlerts.has(token)) return false;
+    this.claimedAlerts.add(token);
     return true;
   }
   async reset(seed: DemoSeed) {

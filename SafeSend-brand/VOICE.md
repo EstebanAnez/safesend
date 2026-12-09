@@ -24,7 +24,7 @@ Always **SafeSend**: one word, capital S twice. In the logo, "Safe" is ink and "
 |---|---|---|
 | ALLOW | Verified payee | Signed by the owner and matches your saved payee. |
 | HOLD (payouts) | Needs approval | Something changed. A teammate or the old wallet has to approve it. |
-| WARN (consumer demo) | Confirm first | No separate line: the demo's confirmation step explains what to check (D8). |
+| WARN (consumer demo) | Confirm first | Confirm the characters SafeSend asks for before you send. |
 | BLOCK | Do not send | This address is not the payee you verified. |
 
 ## Tone

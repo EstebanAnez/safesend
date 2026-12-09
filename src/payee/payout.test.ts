@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CANONICAL_USDC } from '@/config/chain';
 import { DEFAULT_RISK_CONFIG } from '@/risk/config';
 import { a, lookalikeOf, USER } from '@/test/builders';
-import { checkPayout } from './payout';
+import { checkPayout, releaseComplete, TWO_PERSON_RELEASE_MIN, utcStamp } from './payout';
 import type { PayoutContext } from './payout';
 import type { Org, Payee } from './types';
 
@@ -38,6 +38,7 @@ const ctx = (over: Partial<PayoutContext> = {}): PayoutContext => ({
   payees: [textiles, cafe, pendingVendor],
   history: [],
   config: DEFAULT_RISK_CONFIG,
+  now: NOW,
   ...over,
 });
 
@@ -162,12 +163,152 @@ describe('checkPayout: HOLD', () => {
     expect(r.reasons.map((x) => x.code)).toEqual(['VERIFIED_MATCH']);
   });
 
+  it('from 1,000 USDC, a release takes two different approvers (D37)', () => {
+    const history = [200, 180, 220].map((n) => ({ payeeId: 'textiles', amount: usdc(n) }));
+    const row = { payeeId: 'textiles', address: TEXTILES, amount: usdc(2000) };
+    const why = 'Annual prepayment, PO 2291 signed by the CFO';
+
+    const one = checkPayout(row, ctx({ history, amountRelease: { by: 'Carla', why } }));
+    expect(one.decision).toBe('HOLD');
+    expect(one.reasons[0]?.code).toBe('AMOUNT_NEEDS_SECOND_APPROVER');
+    expect(one.reasons[0]?.title).toBe('Approved by Carla, needs a second approver');
+
+    // The same person twice, in any case or spacing, is still one person.
+    const same = checkPayout(
+      row,
+      ctx({ history, amountRelease: { by: 'Carla', why, secondBy: ' carla ' } }),
+    );
+    expect(same.decision).toBe('HOLD');
+
+    const two = checkPayout(
+      row,
+      ctx({ history, amountRelease: { by: 'Carla', why, secondBy: 'Mateo' } }),
+    );
+    expect(two.decision).toBe('ALLOW');
+    expect(two.reasons[1]?.title).toBe('Unusual amount, released by Carla and Mateo');
+  });
+
+  it('a second approver never releases anything but the amount', () => {
+    const r = checkPayout(
+      { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(5000) },
+      ctx({ amountRelease: { by: 'Carla', why: 'trust me please', secondBy: 'Mateo' } }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_NOT_VERIFIED');
+  });
+
+  it('releaseComplete: one approver is enough below 1,000 USDC', () => {
+    expect(releaseComplete(usdc(999), { by: 'Carla', why: 'x' })).toBe(true);
+    expect(releaseComplete(TWO_PERSON_RELEASE_MIN, { by: 'Carla', why: 'x' })).toBe(false);
+    expect(
+      releaseComplete(TWO_PERSON_RELEASE_MIN, { by: 'Carla', why: 'x', secondBy: 'Mateo' }),
+    ).toBe(true);
+  });
+
   it('a release never applies to anything but the amount', () => {
     const r = checkPayout(
       { name: 'Textiles Sucre SRL', address: STRANGER, amount: usdc(5) },
       ctx({ amountRelease: { by: 'Carla', why: 'trust me' } }),
     );
     expect(r.decision).toBe('HOLD');
+  });
+});
+
+describe('checkPayout: cooling-off after an address change (D32)', () => {
+  const HOURS = 3600;
+  const OLD = a('5555500000000000000000000000000000077777');
+  const changed = (method: 'signature' | 'manual', verifiedAt: number): Payee => ({
+    ...textiles,
+    verified: { address: TEXTILES, verifiedAt, method, previousAddress: OLD },
+  });
+  const row = { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(500) };
+
+  it('holds the new address for 48 hours, then allows it', () => {
+    const payees = [changed('signature', NOW), cafe];
+    const early = checkPayout(row, ctx({ payees, now: NOW + 3 * HOURS }));
+    expect(early.decision).toBe('HOLD');
+    expect(early.reasons[0]?.code).toBe('ADDRESS_COOLING_OFF');
+    expect(early.reasons[0]?.explanation).toMatch(/signatures from the old and new wallets/);
+    expect(early.reasons[0]?.explanation).toMatch(
+      /Payable from 17 Jan 2027, 08:00 UTC \(in about 45 hours\)\.$/,
+    );
+
+    const lastHour = checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS - 1 }));
+    expect(lastHour.reasons[0]?.explanation).toMatch(/08:00 UTC \(in about 1 hour\)\.$/);
+
+    expect(checkPayout(row, ctx({ payees, now: NOW + 48 * HOURS })).decision).toBe('ALLOW');
+  });
+
+  it('states the payable time in UTC, rounded up to the minute', () => {
+    expect(utcStamp(NOW)).toBe('15 Jan 2027, 08:00 UTC');
+    expect(utcStamp(NOW + 1)).toBe('15 Jan 2027, 08:01 UTC');
+    expect(utcStamp(Date.UTC(2027, 1, 3, 23, 59, 30) / 1000)).toBe('4 Feb 2027, 00:00 UTC');
+  });
+
+  it('applies to a manual re-verification too, and says so', () => {
+    const r = checkPayout(row, ctx({ payees: [changed('manual', NOW), cafe] }));
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.explanation).toMatch(/after a manual re-verification/);
+  });
+
+  it("never applies to a payee's first verification", () => {
+    expect(checkPayout(row, ctx({ now: NOW + 1 })).decision).toBe('ALLOW');
+  });
+
+  it('cannot be released like an amount HOLD', () => {
+    const r = checkPayout(
+      row,
+      ctx({
+        payees: [changed('signature', NOW), cafe],
+        amountRelease: { by: 'Carla', why: 'urgent' },
+      }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_COOLING_OFF');
+  });
+
+  it('the old address is no longer payable at all', () => {
+    const r = checkPayout(
+      { ...row, address: OLD },
+      ctx({ payees: [changed('signature', NOW), cafe] }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('ADDRESS_NOT_VERIFIED');
+  });
+
+  it('a lookalike of the new address is still a BLOCK during cooling-off', () => {
+    const r = checkPayout(
+      { ...row, address: lookalikeOf(TEXTILES, 4, 4) },
+      ctx({ payees: [changed('signature', NOW), cafe] }),
+    );
+    expect(r.decision).toBe('BLOCK');
+  });
+});
+
+describe('checkPayout: payee reported a change as "not me" (D35)', () => {
+  const frozen: Payee = { ...textiles, frozen: { at: NOW, alertToken: 't' } };
+  const row = { name: 'Textiles Sucre SRL', address: TEXTILES, amount: usdc(500) };
+
+  it('holds every payout, even to the verified address, and no release lifts it', () => {
+    const r = checkPayout(
+      row,
+      ctx({ payees: [frozen, cafe], amountRelease: { by: 'Carla', why: 'urgent invoice' } }),
+    );
+    expect(r.decision).toBe('HOLD');
+    expect(r.reasons[0]?.code).toBe('PAYEE_FROZEN');
+  });
+
+  it('a lookalike is still a BLOCK', () => {
+    const r = checkPayout(
+      { ...row, address: lookalikeOf(TEXTILES, 4, 4) },
+      ctx({ payees: [frozen, cafe] }),
+    );
+    expect(r.decision).toBe('BLOCK');
+  });
+
+  it('after unfreezing, payouts are allowed again', () => {
+    const r = checkPayout(row, ctx({ payees: [{ ...frozen, frozen: null }, cafe] }));
+    expect(r.decision).toBe('ALLOW');
   });
 });
 

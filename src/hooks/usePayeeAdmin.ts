@@ -1,7 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CheckResultJson, ExecutionJson } from '@/payee/views';
+import type { Address, Hex } from 'viem';
+import type { ChangeAlert } from '@/payee/types';
+import type { CheckResultJson, ExecutionJson, PayeeView } from '@/payee/views';
+
+export interface AttestationPlanJson {
+  payer: Address;
+  calls: { to: Address; data: Hex }[];
+  registersSchema: boolean;
+}
 
 /**
  * Presenter actions. The passcode is typed by the presenter and kept in this
@@ -16,7 +24,7 @@ export interface BatchRowRequest {
   address: string;
   amount: string;
   memo?: string;
-  amountRelease?: { by: string; why: string };
+  amountRelease?: { by: string; why: string; secondBy?: string };
 }
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -32,12 +40,16 @@ export function usePayeeAdmin() {
   }, []);
 
   const call = useCallback(
-    async <T>(path: string, body?: unknown): Promise<AdminResult<T>> => {
+    async <T>(
+      path: string,
+      body?: unknown,
+      method: 'GET' | 'POST' = 'POST',
+    ): Promise<AdminResult<T>> => {
       try {
         const res = await fetch(path, {
-          method: 'POST',
+          method,
           headers: { 'content-type': 'application/json', 'x-demo-admin-key': passcode },
-          body: JSON.stringify(body ?? {}),
+          ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : { cache: 'no-store' }),
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
         return res.ok
@@ -91,6 +103,62 @@ export function usePayeeAdmin() {
     [call],
   );
 
+  /** Demo outbox (D35): the "Was this you?" messages that would have been sent. */
+  const listAlerts = useCallback(
+    (payeeId: string) =>
+      call<{ alerts: ChangeAlert[] }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/alerts`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  /** The calls the payer's wallet sends to publish a verification onchain (D34). */
+  const attestationPlan = useCallback(
+    (payeeId: string) =>
+      call<AttestationPlanJson>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  const unfreeze = useCallback(
+    (payeeId: string, body: { by: string; note: string }) =>
+      call<{ payee: { id: string } }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/unfreeze`,
+        body,
+      ),
+    [call],
+  );
+  /** The server reads the transaction itself and records the stamp only if the chain shows it. */
+  const recordAttestation = useCallback(
+    (payeeId: string, txHash: string) =>
+      call<{ payee: PayeeView }>(`/api/payee/payees/${encodeURIComponent(payeeId)}/attestation`, {
+        txHash,
+      }),
+    [call],
+  );
+
+  /** Revoke a stale stamp after an address change (D34). */
+  const revocationPlan = useCallback(
+    (payeeId: string, uid: string) =>
+      call<AttestationPlanJson>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation/revoke?uid=${encodeURIComponent(uid)}`,
+        undefined,
+        'GET',
+      ),
+    [call],
+  );
+  const recordRevocation = useCallback(
+    (payeeId: string, uid: string, txHash: string) =>
+      call<{ payee: PayeeView }>(
+        `/api/payee/payees/${encodeURIComponent(payeeId)}/attestation/revoke`,
+        { uid, txHash },
+      ),
+    [call],
+  );
+
   return {
     passcode,
     setPasscode,
@@ -101,5 +169,11 @@ export function usePayeeAdmin() {
     manualReverify,
     checkBatch,
     recordExecution,
+    listAlerts,
+    unfreeze,
+    attestationPlan,
+    recordAttestation,
+    revocationPlan,
+    recordRevocation,
   };
 }
