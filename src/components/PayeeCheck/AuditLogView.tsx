@@ -20,6 +20,7 @@ const KIND_LABEL: Record<AuditKind, string> = {
   'verification-rejected': 'Refused',
   'payout-decision': 'Payout decision',
   'payout-released': 'Amount hold released',
+  'payout-release-approved': 'First approval, waiting for a second',
   'payout-executed': 'Payout sent',
   'demo-reset': 'Demo reset',
 };

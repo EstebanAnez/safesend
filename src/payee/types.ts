@@ -88,6 +88,7 @@ export type AuditKind =
   | 'verification-rejected'
   | 'payout-decision'
   | 'payout-released'
+  | 'payout-release-approved'
   | 'payout-executed'
   | 'demo-reset';
 
