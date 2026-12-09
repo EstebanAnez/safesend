@@ -5,6 +5,7 @@ import {
   encodeEventTopics,
   keccak256,
   parseAbiParameters,
+  toHex,
   zeroAddress,
 } from 'viem';
 import type { Address, Hex } from 'viem';
@@ -24,6 +25,7 @@ import {
   PAYEE_SCHEMA,
   PAYEE_SCHEMA_UID,
   payeeRef,
+  withAttestationSalt,
   SCHEMA_REGISTRY_ABI,
   SCHEMA_REGISTRY_ADDRESS,
 } from './attestation';
@@ -33,6 +35,7 @@ const org: Org = { id: 'andes-imports', name: 'Andes Imports LLC', payerAddress:
 const WALLET = a('abcde00000000000000000000000000000098765');
 const SIG = '0xdeadbeef' as Hex;
 const UID = `0x${'11'.repeat(32)}` as Hex;
+const SALT = `0x${'5a'.repeat(32)}` as Hex;
 
 const payee = (over: Partial<NonNullable<Payee['verified']>> | null = {}): Payee => ({
   id: 'textiles',
@@ -49,6 +52,7 @@ const payee = (over: Partial<NonNullable<Payee['verified']>> | null = {}): Payee
           ...over,
         },
   pendingChange: null,
+  attestationSalt: SALT,
   createdAt: 1_800_000_000,
 });
 
@@ -98,11 +102,28 @@ describe('EAS payee stamp (D34)', () => {
       parseAbiParameters(PAYEE_SCHEMA),
       req.data.data,
     );
-    expect(ref).toBe(payeeRef(org.id, 'textiles'));
+    expect(ref).toBe(payeeRef(SALT, org.id, 'textiles'));
     expect(method).toBe('signature');
     expect(at).toBe(1_800_000_000n);
     expect(sigHash).toBe(keccak256(SIG));
     expect(req.data.data).not.toContain(Buffer.from('Textiles').toString('hex'));
+  });
+
+  it('salts the payee reference, so a guessed name does not match it', () => {
+    const unsalted = keccak256(toHex(`safesend:${org.id}:textiles`));
+    expect(payeeRef(SALT, org.id, 'textiles')).not.toBe(unsalted);
+    expect(payeeRef(SALT, org.id, 'textiles')).not.toBe(
+      payeeRef(`0x${'00'.repeat(32)}`, org.id, 'textiles'),
+    );
+  });
+
+  it('refuses to build a stamp without a salt, and keeps an existing salt', () => {
+    expect(() => buildAttestCall(org, { ...payee(), attestationSalt: undefined })).toThrow(/salt/);
+    const fresh = `0x${'01'.repeat(32)}` as Hex;
+    expect(withAttestationSalt(payee(), fresh).attestationSalt).toBe(SALT);
+    expect(
+      withAttestationSalt({ ...payee(), attestationSalt: undefined }, fresh).attestationSalt,
+    ).toBe(fresh);
   });
 
   it('registers the exact schema the UID is derived from', () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_ORG, DEMO_SEED } from '@/fixtures/payeeDemo';
 import { EAS_ABI, EAS_ADDRESS, PAYEE_SCHEMA_UID } from '@/payee/attestation';
 import type { Payee } from '@/payee/types';
+import { payeeView } from '@/payee/views';
 import { a } from '@/test/builders';
 import {
   planAttestation,
@@ -74,6 +75,18 @@ describe('planAttestation', () => {
     const later = await planAttestation(await storeWith(), schema(true), params);
     expect(later.ok && later.value.calls.map((c) => c.to)).toEqual([EAS_ADDRESS]);
     expect(later.ok && later.value.payer).toBe(DEMO_ORG.payerAddress);
+  });
+
+  it('makes a random salt once per payee, stores it, and never shows it publicly', async () => {
+    const store = await storeWith();
+    await planAttestation(store, schema(true), params);
+    const salt = (await store.getPayee(DEMO_ORG.id, signed.id))?.attestationSalt;
+    expect(salt).toMatch(/^0x[0-9a-f]{64}$/);
+    await planAttestation(store, schema(true), params);
+    expect((await store.getPayee(DEMO_ORG.id, signed.id))?.attestationSalt).toBe(salt);
+    const stored = await store.getPayee(DEMO_ORG.id, signed.id);
+    if (!stored || !salt) throw new Error('payee or salt missing');
+    expect(JSON.stringify(payeeView(stored))).not.toContain(salt.slice(2));
   });
 
   it('refuses seeded demo payees and reports an unreachable chain', async () => {

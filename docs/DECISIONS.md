@@ -733,8 +733,16 @@ bytes32 signatureHash`, no resolver, revocable. The UID is derived from it, and 
 registers it in the same approval.
 
 - **Recipient:** the verified wallet. **Attester:** the org's payer wallet.
-- **No names onchain.** `payeeRef` is `keccak256("safesend:<orgId>:<payeeId>")`, and the payee's
-  EIP-712 signature appears only as a hash.
+- **No names onchain, and no way back to one.** `payeeRef` is
+  `keccak256(salt ‖ "safesend:<orgId>:<payeeId>")`. Payee ids are slugs of names and the org id is
+  public, so without the salt anyone could hash guessed names and match them. The salt is 32 random
+  bytes the server makes the first time a payee is published, stores with the payee, and never
+  returns in a public view. Stamps of the same payee share the salt, so they can be linked to each
+  other (old and new wallet after a change), but not to a name. The payee's EIP-712 signature
+  appears only as a hash.
+- **Public and permanent.** A stamp publicly links the payer wallet to the payee wallet for anyone
+  to see. Revoking marks it withdrawn; the record and the link stay onchain. The Publish panel says
+  so before the payer signs.
 - **Only signature verifications** can be published. A manual re-verification or seeded demo data
   can't claim the payee proved control of the wallet.
 

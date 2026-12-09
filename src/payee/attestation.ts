@@ -1,4 +1,5 @@
 import {
+  concat,
   decodeEventLog,
   encodeAbiParameters,
   encodeFunctionData,
@@ -23,8 +24,12 @@ import type { Org, Payee, VerifiedAddress } from './types';
  *
  * - Attester: the org's payer wallet (it sends the transaction).
  * - Recipient: the payee's verified wallet.
- * - Data: no names. The payee is referenced by a hash of org and payee id,
- *   and the payee's EIP-712 signature by its hash.
+ * - Data: no names. The payee is referenced by a salted hash (`payeeRef`):
+ *   payee ids are slugs of names, so an unsalted hash could be reversed by
+ *   hashing guessed names. The salt is random and stays on the server.
+ *   The payee's EIP-712 signature is referenced by its hash.
+ * - Public and permanent: the stamp links the payer wallet to the payee
+ *   wallet for anyone to see. Revoking marks it revoked; it doesn't erase it.
  * - Revocable: an address change makes the old stamp stale; the payer revokes it.
  */
 
@@ -67,9 +72,21 @@ export interface Call {
 /** A published stamp, stored with the verified address it attests. */
 export type Attestation = NonNullable<VerifiedAddress['attestation']>;
 
-/** A stable, name-free reference to a payee: keccak256("safesend:<orgId>:<payeeId>"). */
-export function payeeRef(orgId: string, payeeId: string): Hex {
-  return keccak256(toHex(`safesend:${orgId}:${payeeId}`));
+/**
+ * A name-free reference to a payee: keccak256(salt ‖ "safesend:<orgId>:<payeeId>").
+ * Without the server-held random salt it can't be linked to a payee name.
+ */
+export function payeeRef(salt: Hex, orgId: string, payeeId: string): Hex {
+  return keccak256(concat([salt, toHex(`safesend:${orgId}:${payeeId}`)]));
+}
+
+/** A salt is exactly 32 bytes of hex. */
+export const isSalt = (v: unknown): v is Hex =>
+  typeof v === 'string' && /^0x[0-9a-f]{64}$/i.test(v);
+
+/** The payee with a salt: the existing one, or the fresh one the server made. */
+export function withAttestationSalt(payee: Payee, fresh: Hex): Payee {
+  return isSalt(payee.attestationSalt) ? payee : { ...payee, attestationSalt: fresh };
 }
 
 export type PublishProblem = 'not-verified' | 'not-signature' | 'already-published';
@@ -99,8 +116,9 @@ export function publishProblemText(p: PublishProblem): string {
 export function encodePayeeData(orgId: string, payee: Payee): Hex {
   const v = payee.verified;
   if (!v?.signature) throw new Error('encodePayeeData needs a signature verification');
+  if (!isSalt(payee.attestationSalt)) throw new Error('encodePayeeData needs the payee salt');
   return encodeAbiParameters(parseAbiParameters(PAYEE_SCHEMA), [
-    payeeRef(orgId, payee.id),
+    payeeRef(payee.attestationSalt, orgId, payee.id),
     v.method,
     BigInt(v.verifiedAt),
     keccak256(v.signature),

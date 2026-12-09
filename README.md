@@ -64,7 +64,8 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    planted look-alikes (dust, 0 USDC transfers, fake tokens), read from the chain (D33).
 8. **Onchain verification stamps** (optional): the payer can publish a verified payee as an
    Ethereum Attestation Service attestation on Base Sepolia, so anyone can check it without trusting
-   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain.
+   SafeSend, and revoke it when the payee changes wallets (D34). No names go onchain (the payee is a
+   salted hash), but the stamp publicly and permanently links the payer and payee wallets.
 9. **A color fingerprint for every address** (D36): 8 cells from a hash of the whole address, so a
    lookalike that copies the first and last characters still looks different at a glance.
 10. **Basenames, display only** (D39): a verified wallet's `basetest.eth` name is shown next to it
