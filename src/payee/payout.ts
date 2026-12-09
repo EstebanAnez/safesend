@@ -83,7 +83,7 @@ export interface AmountRelease {
   secondBy?: string;
 }
 
-/** From this amount up, releasing an unusual amount takes two different people (D37). */
+/** From this amount up, releasing an unusual amount needs two different approver names (D37). */
 export const TWO_PERSON_RELEASE_MIN = 1_000_000_000n; // 1,000 USDC (6 decimals)
 
 /** Approver names compare trimmed and case-insensitively: "carla" is not a second person. */
@@ -280,7 +280,7 @@ export function checkPayout(row: PayoutRow, ctx: PayoutContext): PayoutResult {
       return hold(base, {
         code: 'AMOUNT_NEEDS_SECOND_APPROVER',
         title: `Approved by ${ctx.amountRelease.by}, needs a second approver`,
-        explanation: `Releasing ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more takes two different people. Someone other than ${ctx.amountRelease.by} must review it and approve too.`,
+        explanation: `Releasing ${formatUsdc(TWO_PERSON_RELEASE_MIN)} USDC or more needs a second approver whose name differs from ${ctx.amountRelease.by}. Two different names, both logged. This demo doesn't check who typed them.`,
       });
     }
     const who = ctx.amountRelease.secondBy?.trim()

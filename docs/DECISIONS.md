@@ -787,7 +787,8 @@ had**, a channel the attacker doesn't control.
   The tokens come from a passcode route, and the alert link is rate-limited like an invite.
 - **Data.** `Payee.alerts` and `Payee.frozen` are stored with the payee (no new store methods).
   Alerts expire after 7 days and take one answer.
-- **Audit.** Alert sent, confirmed, reported and unfrozen are all logged.
+- **Audit.** Alert queued (demo outbox, nothing is sent), confirmed, reported and unfrozen are all
+  logged.
 
 **Open:** there is no contact field on payees yet, and email or SMS delivery is out of scope for the
 demo. An alert on first verification isn't sent, since there is no previous address to protect.
