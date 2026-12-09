@@ -18,6 +18,7 @@ import { parseAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
 import { techniqueText } from '@/risk/scan';
 import type { ScanEntryJson, WalletScanJson } from '@/risk/scan';
+import { StatusBadge } from '@/components/DecisionBadge/DecisionBadge';
 
 /**
  * Wallet scan (D33): paste any Base Sepolia wallet, see what the engine finds
@@ -187,7 +188,7 @@ function SuspectedCard({ entry }: { entry: ScanEntryJson }) {
   return (
     <VStack gap={1.5} padding={2} bordered borderRadius={400}>
       <HStack gap={1} alignItems="center" flexWrap="wrap">
-        <Tag colorScheme="red">Suspected poisoning</Tag>
+        <StatusBadge tone="BLOCK" label="Suspected poisoning" />
         <Text as="span" font="label2" color="fgMuted">
           {formatTime(entry.blockTime)}
         </Text>
@@ -243,9 +244,9 @@ function CounterpartyList({
 }
 
 const FINDING_TAG = {
-  'suspected-poisoning': { text: 'Suspected poisoning', tone: 'red' },
-  'suspicious-origin': { text: 'Planted-looking', tone: 'yellow' },
-  normal: { text: 'Normal', tone: 'gray' },
+  'suspected-poisoning': { text: 'Suspected poisoning', tone: 'BLOCK' },
+  'suspicious-origin': { text: 'Planted-looking', tone: 'WARN' },
+  normal: { text: 'Normal', tone: null },
 } as const;
 
 function EntryRow({ entry, last }: { entry: ScanEntryJson; last: boolean }) {
@@ -261,7 +262,11 @@ function EntryRow({ entry, last }: { entry: ScanEntryJson; last: boolean }) {
     <Box as="li" padding={1.5} borderedBottom={!last}>
       <VStack gap={0.5}>
         <HStack gap={1} alignItems="center" flexWrap="wrap">
-          <Tag colorScheme={tag.tone}>{tag.text}</Tag>
+          {tag.tone ? (
+            <StatusBadge tone={tag.tone} label={tag.text} />
+          ) : (
+            <Tag colorScheme="gray">{tag.text}</Tag>
+          )}
           <Text as="span" font="label1">
             {entry.direction === 'out' ? 'Sent' : entry.direction === 'in' ? 'Received' : 'Moved'}{' '}
             {amount} {symbol}

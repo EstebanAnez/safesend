@@ -75,7 +75,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     ],
     say: [
       'Every row gets a decision, with the reason in plain words.',
-      'This address copies the first and last characters people check. Do not send: a block has no override.',
+      'This address copies the first and last characters people check. It says Do not send, and that has no override.',
       'The fix is one click: pay the real supplier at the address they verified.',
     ],
     targetSeconds: 50,
@@ -85,7 +85,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     title: 'If the phone was stolen',
     href: '/business/payouts',
     doThis: [
-      'Add a row for Salar Components SRL at the new address the stage command printed, and check it: Hold, with the exact time it becomes payable.',
+      'Add a row for Salar Components SRL at the new address the stage command printed, and check it: Needs approval, with the exact time it becomes payable.',
       'On Payees, open Messages for Salar Components SRL and scan the QR code with the phone.',
       'On the phone, tap “No, this wasn’t me”. Back on Payees, it shows “Payouts frozen”.',
     ],

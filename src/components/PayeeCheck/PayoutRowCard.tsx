@@ -15,7 +15,9 @@ import type { CheckResultJson, ReasonJson } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
 import { AddressComparison } from '@/components/AddressComparison/AddressComparison';
 import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
-import { DECISION_TAG } from './decisionTag';
+import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
+import { LOOKALIKE_LINE } from '@/components/DecisionBadge/decisionLabel';
+import { DECISION_KIND, decisionLine } from './decisionTag';
 
 export interface BatchRow {
   key: string;
@@ -39,14 +41,24 @@ interface Props {
   paidLink?: string;
   /** ALLOW rows only: the verified wallet's Basename, display only (D39). */
   basename?: string;
+  /** Cooling-off rows: when the payee's new address becomes payable (unix seconds). */
+  payableFrom?: number;
 }
 
 /** One payout row: decision first, then reasons on demand (D29). */
-export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basename }: Props) {
+export function PayoutRowCard({
+  row,
+  last,
+  onRecover,
+  onRelease,
+  paidLink,
+  basename,
+  payableFrom,
+}: Props) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const r = row.result;
-  const tag = r ? DECISION_TAG[r.decision] : null;
+  const line = r ? decisionLine(r, row.address, payableFrom ?? null) : null;
   const lead = r?.reasons[0];
   const amountHold = r?.decision === 'HOLD' && lead?.code === 'AMOUNT_UNUSUAL';
   const firstApproval =
@@ -65,10 +77,8 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basen
         <HStack justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap">
           <VStack gap={0.5} minWidth={0}>
             <HStack gap={1} alignItems="center" flexWrap="wrap">
-              {tag ? (
-                <Tag colorScheme={tag.tone} emphasis="high">
-                  {tag.text}
-                </Tag>
+              {r ? (
+                <DecisionBadge decision={DECISION_KIND[r.decision]} />
               ) : (
                 <Tag colorScheme="gray">Not checked</Tag>
               )}
@@ -93,8 +103,14 @@ export function PayoutRowCard({ row, last, onRecover, onRelease, paidLink, basen
                 {basename} (name chosen by the wallet owner)
               </Text>
             )}
-            {lead && (
+            {line && (
               <Text as="p" font="label2">
+                {line}
+              </Text>
+            )}
+            {/* The specific reason, unless the line above already says it (a signed match). */}
+            {lead && !(r?.decision === 'ALLOW' && line) && (
+              <Text as="p" font="label2" color={line ? 'fgMuted' : 'fg'}>
                 {lead.title}
               </Text>
             )}
@@ -176,6 +192,11 @@ function ReasonView({ reason }: { reason: ReasonJson }) {
   return (
     <VStack gap={1}>
       {reason.comparison && (
+        <Text as="p" font="label1">
+          {LOOKALIKE_LINE}
+        </Text>
+      )}
+      {reason.comparison && (
         <AddressComparison
           comparison={reason.comparison}
           candidateLabel="In this payout"
@@ -186,7 +207,7 @@ function ReasonView({ reason }: { reason: ReasonJson }) {
         variant={variant}
         startIcon={variant === 'error' ? 'error' : variant === 'warning' ? 'warning' : 'info'}
         startIconAccessibilityLabel={
-          variant === 'error' ? 'Blocked' : variant === 'warning' ? 'Held' : 'Note'
+          variant === 'error' ? 'Do not send' : variant === 'warning' ? 'Needs approval' : 'Note'
         }
         styleVariant="contextual"
         title={
@@ -219,7 +240,7 @@ function ReleaseForm({
   return (
     <VStack gap={1} padding={1.5} borderRadius={300} background="bgAlternate">
       <Text as="p" font="label1">
-        Release this amount hold
+        Approve this amount
       </Text>
       <Text as="p" font="label2" color="fgMuted">
         Only the amount can be released, and it’s logged with your name and reason. The address

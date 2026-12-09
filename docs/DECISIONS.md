@@ -954,3 +954,42 @@ balance. `DEMO_BATCH_TOTAL_USDC` (server-side, default 24) caps the batch's tota
   test does this with 2,400 USDC to Café Yungas); it's for the release only, not for paying.
 - **Changing the cap needs a demo reset**, so the seeded history matches the new scale. A reset
   also clears payees added since; onchain transactions stay on the explorer.
+
+## D43. Brand v3: the kit, the theme, and honest decision labels
+
+**The kit** lives in `SafeSend-brand/` as the source of truth, kept byte for byte (it is in
+`.prettierignore`). The images are copied to `public/brand/`; the favicon, SVG icon and Apple
+touch icon use the app router file conventions in `src/app/`. Two deliberate edits to VOICE.md's
+decisions table: it names both middle states, and WARN's line is "Confirm the characters SafeSend
+asks for before you send." (below).
+
+**Theme, not overrides.** Teal, ink and surface are mapped onto the CDS theme
+(`src/config/theme.ts`), CDS's supported way to restyle; no component internals are overridden.
+The colors are literal values mirrored from `brand-tokens.css` because CDS blends hover and pressed
+states in JavaScript, which a `var()` cannot feed; `brand.test.ts` fails if they drift. Allow, Warn
+and Block reach the CDS positive, warning and negative tokens, never teal. The kit has no dark
+status colors, so dark mode keeps CDS's. Derived values, not kit colors: two mixes (a light
+primary line and a dark primary wash) and dark muted text, raised to `rgb(160,170,176)` because
+ink is lighter than the CDS dark background and axe measured the old gray at 4.36:1 on pressed
+rows (now 6.99:1 there, 7.52:1 on ink).
+
+**Labels by meaning, not by kit wording alone.** Payout HOLD is "Needs approval": a teammate or
+the old wallet resolves it. Consumer WARN is "Confirm first": nobody else approves, the user
+confirms (D8). Its line names the characters, so it shows only with the middle-characters
+confirmation, never with the checkbox. A row shows VOICE's one-liner only where it is true for that
+row: ALLOW says "Signed by the owner" only for a signature (manual and seeded payees say they
+weren't signed); HOLD names an approver only for a changed address or an unusual amount; BLOCK says
+"not the payee you verified" only when the address differs. The consumer ALLOW keeps "Ready to
+send" (a trusted contact is not a payee who signed), and the lookalike line ("looks like one you
+trust") is not shown when the imitated address is an inbound sender, which is protected but not
+trusted (D14). Decision codes, API responses and test IDs are unchanged.
+
+**The D32–D40 screens.** Holds an approval can't clear get their own line, under the same rule:
+cooling-off says "New address. Payable from <UTC time> if the payee doesn't report it." (D32), a
+release waiting for its second approver says a second teammate has to approve it (D37), and a
+frozen payee says the payee reported the change and to call them before unfreezing (D35). All
+three are HOLD, so they show "Needs approval". The risk dashboard uses the decision badges. States
+that aren't a send decision (a scan finding, "Cooling off", "Payouts frozen", an alert's answer,
+an old onchain stamp) use `StatusBadge`: the same status colors with their own words, so they
+never borrow a decision's label. The fingerprint palette (D36) already avoids the status hues and
+the brand teal.

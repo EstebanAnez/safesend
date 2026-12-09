@@ -8,9 +8,11 @@ import { Link, Text } from '@coinbase/cds-web/typography';
 import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { useBasenames } from '@/hooks/useBasenames';
 import { formatTime } from '@/lib/format';
+import { utcStamp } from '@/payee/payout';
 import type { PayeeView } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
 import { statusLabel } from './statusLabel';
+import { StatusBadge } from '@/components/DecisionBadge/DecisionBadge';
 
 interface Props {
   payees: readonly PayeeView[];
@@ -66,7 +68,7 @@ export const PayeeList = memo(function PayeeList({
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
                   <Tag colorScheme={label.tone}>{label.text}</Tag>
                   {/* An extra tag, never a replacement: how the address was verified still shows (D32). */}
-                  {cooling && <Tag colorScheme="yellow">Cooling off</Tag>}
+                  {cooling && <StatusBadge tone="HOLD" label="Cooling off" />}
                   {p.verifiedAddress && (
                     <>
                       <AddressFingerprint address={p.verifiedAddress} />
@@ -96,9 +98,9 @@ export const PayeeList = memo(function PayeeList({
                       {formatTime(p.verifiedAt)}
                     </Text>
                   )}
-                  {cooling && (
+                  {cooling && p.coolingOffUntil !== null && (
                     <Text as="span" font="label2" color="fgMuted">
-                      Payable from {formatTime(p.coolingOffUntil)}
+                      Payable from {utcStamp(p.coolingOffUntil)}
                     </Text>
                   )}
                 </HStack>
@@ -106,7 +108,7 @@ export const PayeeList = memo(function PayeeList({
                   <HStack gap={1} alignItems="center" flexWrap="wrap">
                     {p.frozen && (
                       <>
-                        <Tag colorScheme="red">Payouts frozen: payee said “not me”</Tag>
+                        <StatusBadge tone="BLOCK" label="Payouts frozen: payee said “not me”" />
                         <Button
                           compact
                           variant="secondary"
@@ -134,7 +136,7 @@ export const PayeeList = memo(function PayeeList({
                 )}
                 {p.staleAttestations.map((stale) => (
                   <HStack key={stale.uid} gap={1} alignItems="center" flexWrap="wrap">
-                    <Tag colorScheme="yellow">Old stamp still onchain</Tag>
+                    <StatusBadge tone="HOLD" label="Old stamp still onchain" />
                     <Text as="span" font="label2" mono color="fgMuted">
                       {displayAddress(stale.address)}
                     </Text>

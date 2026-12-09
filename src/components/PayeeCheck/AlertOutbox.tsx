@@ -12,6 +12,7 @@ import { formatTime } from '@/lib/format';
 import type { ChangeAlert } from '@/payee/types';
 import { displayAddress } from '@/risk/names';
 import { QrCode } from './QrCode';
+import { StatusBadge } from '@/components/DecisionBadge/DecisionBadge';
 
 interface Props {
   payeeName: string;
@@ -59,13 +60,14 @@ export function AlertOutbox({ payeeName, origin, load, onClose }: Props) {
       {alerts?.map((a) => (
         <VStack key={a.token} gap={1} padding={2} bordered borderRadius={300}>
           <HStack gap={1} alignItems="center" flexWrap="wrap">
-            <Tag colorScheme={a.response ? (a.response.answer === 'me' ? 'green' : 'red') : 'gray'}>
-              {a.response
-                ? a.response.answer === 'me'
-                  ? 'Confirmed by payee'
-                  : 'Reported: not me'
-                : 'Waiting for an answer'}
-            </Tag>
+            {a.response ? (
+              <StatusBadge
+                tone={a.response.answer === 'me' ? 'ALLOW' : 'BLOCK'}
+                label={a.response.answer === 'me' ? 'Confirmed by payee' : 'Reported: not me'}
+              />
+            ) : (
+              <Tag colorScheme="gray">Waiting for an answer</Tag>
+            )}
             <Text as="span" font="label2" color="fgMuted">
               {formatTime(a.createdAt)}
             </Text>

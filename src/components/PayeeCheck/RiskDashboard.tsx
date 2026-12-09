@@ -5,14 +5,14 @@ import { Button } from '@coinbase/cds-web/buttons';
 import { useTheme } from '@coinbase/cds-web/hooks/useTheme';
 import { Box, Grid, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Spinner } from '@coinbase/cds-web/loaders';
-import { Tag } from '@coinbase/cds-web/tag';
 import { Text } from '@coinbase/cds-web/typography';
 import { useAuditLog } from '@/hooks/useAuditLog';
 import { formatTime } from '@/lib/format';
 import { summarizeDecisions } from '@/payee/insights';
 import type { DecisionSummary } from '@/payee/insights';
 import type { PayoutDecision } from '@/payee/payout';
-import { DECISION_TAG } from './decisionTag';
+import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
+import { DECISION_KIND, decisionLabel } from './decisionTag';
 
 const pct = (part: number, whole: number) =>
   whole === 0 ? '0%' : `${Math.round((part / whole) * 100)}%`;
@@ -83,7 +83,7 @@ function Dashboard({ summary }: { summary: DecisionSummary }) {
           {decisions.map((d) => (
             <StatTile
               key={d}
-              label={DECISION_TAG[d].text}
+              label={decisionLabel(d)}
               tag={d}
               value={summary.counts[d].toLocaleString('en-US')}
               note={`${pct(summary.counts[d], summary.checks)} of checks`}
@@ -124,9 +124,7 @@ function StatTile({
     <VStack gap={0.5} padding={2} bordered borderRadius={300}>
       <HStack gap={1} alignItems="center">
         {tag ? (
-          <Tag colorScheme={DECISION_TAG[tag].tone} emphasis="high">
-            {label}
-          </Tag>
+          <DecisionBadge decision={DECISION_KIND[tag]} />
         ) : (
           <Text as="p" font="label1">
             {label}
@@ -165,9 +163,7 @@ function StopReasons({ summary }: { summary: DecisionSummary }) {
             <VStack as="li" key={`${r.decision}-${r.label}`} gap={0.5}>
               <HStack justifyContent="space-between" gap={1} alignItems="center">
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
-                  <Tag colorScheme={DECISION_TAG[r.decision].tone}>
-                    {DECISION_TAG[r.decision].text}
-                  </Tag>
+                  <DecisionBadge decision={DECISION_KIND[r.decision]} />
                   <Text as="span" font="body">
                     {r.label}
                   </Text>
@@ -227,9 +223,7 @@ function RecentStops({ summary }: { summary: DecisionSummary }) {
             >
               <VStack gap={0.5}>
                 <HStack gap={1} alignItems="center" flexWrap="wrap">
-                  <Tag colorScheme={DECISION_TAG[s.decision].tone} emphasis="high">
-                    {DECISION_TAG[s.decision].text}
-                  </Tag>
+                  <DecisionBadge decision={DECISION_KIND[s.decision]} />
                   <Text as="span" font="headline">
                     {s.name}
                   </Text>

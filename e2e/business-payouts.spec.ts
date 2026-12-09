@@ -14,9 +14,9 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   await page.getByRole('button', { name: 'Check 8 rows' }).click();
 
   const summary = page.getByRole('status').filter({ hasText: 'Allowed total' });
-  await expect(summary.getByText('3 Allow')).toBeVisible();
-  await expect(summary.getByText('4 Hold')).toBeVisible();
-  await expect(summary.getByText('1 Block')).toBeVisible();
+  await expect(summary.getByText('3 Verified payee')).toBeVisible();
+  await expect(summary.getByText('4 Needs approval')).toBeVisible();
+  await expect(summary.getByText('1 Do not send')).toBeVisible();
 
   // Paying (D31): only the allowed rows, only from the payer wallet. Nothing is
   // connected or sent in e2e; the wallet SDK loads only now.
@@ -28,7 +28,7 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   // The lookalike row: the comparison, and one click to the verified address instead.
   const rows = page.getByRole('list', { name: 'Payout rows' }).getByRole('listitem');
   const blocked = rows.filter({ hasText: 'address from email of Dec 6' });
-  await expect(blocked.getByText('Block', { exact: true })).toBeVisible();
+  await expect(blocked.getByText('Do not send', { exact: true })).toBeVisible();
   await blocked.getByRole('button', { name: /Show reasons for Textiles Sucre SRL/ }).click();
   await expect(blocked.getByText('Same start and end. Different middle.')).toBeVisible();
   await expect(blocked.getByText('A block can’t be released.')).toBeVisible();
@@ -36,11 +36,11 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   await blocked
     .getByRole('button', { name: 'Pay Textiles Sucre SRL at their verified address instead' })
     .click();
-  await expect(blocked.getByText('Allow', { exact: true })).toBeVisible();
+  await expect(blocked.getByText('Verified payee', { exact: true })).toBeVisible();
 
   // The unusual amount: only an approver's note releases it.
   const urgent = rows.filter({ hasText: 'URGENT prepayment' });
-  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(urgent.getByText('Needs approval', { exact: true })).toBeVisible();
   await urgent.getByRole('button', { name: /Show reasons for Café Yungas, 5.95 USDC/ }).click();
   await urgent.getByLabel(/Approved by/).fill('Carla');
   await urgent.getByLabel('Why this amount is expected').fill('ok');
@@ -52,11 +52,11 @@ test('payout check: the sample batch gets allow, hold and block, with recovery a
   await urgent.getByRole('button', { name: 'Release with this note' }).click();
 
   // Scaled to the payer's balance (D42), this row is under 1,000 USDC: one approver releases it.
-  await expect(urgent.getByText('Allow', { exact: true })).toBeVisible();
+  await expect(urgent.getByText('Verified payee', { exact: true })).toBeVisible();
 
   // The emailed "new wallet" stays held: there is nothing to release.
   const emailed = rows.filter({ hasText: 'We updated our wallet' });
-  await expect(emailed.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(emailed.getByText('Needs approval', { exact: true })).toBeVisible();
   await emailed.getByRole('button', { name: /Show reasons for Café Yungas, 0.64 USDC/ }).click();
   await expect(emailed.getByText("An email can't change this.", { exact: false })).toBeVisible();
   await expect(emailed.getByRole('button', { name: 'Release with this note' })).toHaveCount(0);
@@ -84,7 +84,7 @@ test('two-person release: from 1,000 USDC a second, different approver is needed
     .getByRole('list', { name: 'Payout rows' })
     .getByRole('listitem')
     .filter({ hasText: 'Annual prepayment' });
-  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(urgent.getByText('Needs approval', { exact: true })).toBeVisible();
   await urgent.getByRole('button', { name: /Show reasons for Café Yungas, 2,400 USDC/ }).click();
   await urgent.getByLabel(/Approved by/).fill('Carla');
   await urgent
@@ -92,7 +92,7 @@ test('two-person release: from 1,000 USDC a second, different approver is needed
     .fill('Annual prepayment, PO 2291 signed by the CFO');
   await urgent.getByRole('button', { name: 'Release with this note' }).click();
 
-  await expect(urgent.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(urgent.getByText('Needs approval', { exact: true })).toBeVisible();
   await expect(
     urgent.getByText('Approved by Carla, needs a second approver').first(),
   ).toBeVisible();
@@ -102,7 +102,7 @@ test('two-person release: from 1,000 USDC a second, different approver is needed
   await axe(page);
   await urgent.getByLabel(/Second approver/).fill('Mateo');
   await urgent.getByRole('button', { name: 'Approve as second approver' }).click();
-  await expect(urgent.getByText('Allow', { exact: true })).toBeVisible();
+  await expect(urgent.getByText('Verified payee', { exact: true })).toBeVisible();
 });
 
 test('payout check: a CSV with bad rows lists each problem by line', async ({ page }) => {

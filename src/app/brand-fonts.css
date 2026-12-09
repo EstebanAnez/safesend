@@ -1,0 +1,10 @@
+/*
+ * brand-tokens.css names the fonts by family ("Inter Tight", Inter, "JetBrains Mono").
+ * next/font self-hosts them under generated family names, exposed as these variables,
+ * so the brand font tokens point at those. The CDS theme (src/config/theme.ts) uses them too.
+ */
+:root {
+  --ss-font-display: var(--font-display), Inter, system-ui, sans-serif;
+  --ss-font-body: var(--font-body), system-ui, sans-serif;
+  --ss-font-mono: var(--font-mono), ui-monospace, monospace;
+}

@@ -10,7 +10,7 @@ test('risk dashboard: checked rows show up as decisions and stop reasons (D38)',
   await page.getByRole('button', { name: 'Load the sample batch' }).click();
   await page.getByRole('button', { name: 'Check 8 rows' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Allowed total' }).getByText('1 Block'),
+    page.getByRole('status').filter({ hasText: 'Allowed total' }).getByText('1 Do not send'),
   ).toBeVisible();
 
   await page.getByRole('link', { name: 'Risk dashboard' }).click();

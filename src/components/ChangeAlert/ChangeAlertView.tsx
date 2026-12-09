@@ -8,6 +8,7 @@ import { Text } from '@coinbase/cds-web/typography';
 import { useChangeAlert } from '@/hooks/useChangeAlert';
 import type { AlertViewJson } from '@/hooks/useChangeAlert';
 import { formatTime } from '@/lib/format';
+import { BrandName } from '@/components/Logo/Logo';
 
 /**
  * The payee's "Was this you?" page (D35). Opened from a message sent to the
@@ -32,7 +33,7 @@ export function ChangeAlertView({ token }: { token: string }) {
     <VStack gap={3}>
       <VStack gap={1}>
         <Text as="p" font="label1" color="fgMuted">
-          From {a.org.name}, via SafeSend Payee Check
+          From {a.org.name}, via <BrandName /> Payee Check
         </Text>
         <Text as="h1" font="title2">
           Was this you, {a.payee.name}?
@@ -47,13 +48,13 @@ export function ChangeAlertView({ token }: { token: string }) {
           Current payout wallet
         </Text>
         <Text as="p" font="body" mono>
-          {a.fromAddress ?? 'None yet'}
+          {a.fromAddress ? grouped(a.fromAddress) : 'None yet'}
         </Text>
         <Text as="p" font="label2" color="fgMuted">
           New payout wallet
         </Text>
         <Text as="p" font="body" mono>
-          {a.toAddress}
+          {grouped(a.toAddress)}
         </Text>
         <Text as="p" font="label2" color="fgMuted">
           {formatTime(a.createdAt)}
@@ -119,4 +120,9 @@ function describe(a: AlertViewJson): string {
   return a.kind === 'change-approved'
     ? `Your current wallet just approved moving your payouts from ${a.org.name} to a new wallet.`
     : `${a.org.name} just changed your payout wallet by hand, after being told you lost access to the old one.`;
+}
+
+/** The full address in groups of 4, so it wraps on a phone and is easier to compare. */
+function grouped(address: string): string {
+  return `0x ${(address.slice(2).match(/.{1,4}/g) ?? []).join(' ')}`;
 }
