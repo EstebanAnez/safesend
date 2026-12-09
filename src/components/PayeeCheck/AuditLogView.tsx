@@ -26,6 +26,8 @@ const KIND_LABEL: Record<AuditKind, string> = {
   'change-confirmed-by-payee': 'Payee confirmed the change',
   'change-reported-by-payee': 'Payee reported: not me',
   'payee-unfrozen': 'Payouts unfrozen',
+  'attestation-published': 'Published onchain (EAS)',
+  'attestation-revoked': 'Onchain stamp revoked',
   'demo-reset': 'Demo reset',
 };
 

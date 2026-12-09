@@ -36,6 +36,12 @@ export interface VerifiedAddress {
    * cooling-off period (D32). Absent for a payee's first verification.
    */
   previousAddress?: Address;
+  /** Set once this verification is published onchain as an EAS attestation (D34). */
+  attestation?: {
+    uid: Hex;
+    txHash: Hex;
+    attestedAt: number;
+  };
 }
 
 /** Approved by the CURRENT verified key; waiting for the new key to sign too. */
@@ -61,6 +67,11 @@ export interface Payee {
   alerts?: ChangeAlert[];
   /** Set when the payee answered "this wasn't me": every payout is HOLD until the payer clears it. */
   frozen?: { at: number; alertToken: string } | null;
+  /**
+   * Onchain stamps of addresses this payee no longer uses (D34). They still
+   * say "verified" onchain until the payer revokes them.
+   */
+  staleAttestations?: { uid: Hex; address: Address; since: number }[];
   createdAt: number;
 }
 
@@ -121,6 +132,8 @@ export type AuditKind =
   | 'change-confirmed-by-payee'
   | 'change-reported-by-payee'
   | 'payee-unfrozen'
+  | 'attestation-published'
+  | 'attestation-revoked'
   | 'demo-reset';
 
 /** Append-only. Never edited or deleted (except a demo reset, which is itself logged). */

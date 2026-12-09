@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AccessibilityAnnouncer } from '@coinbase/cds-web/AccessibilityAnnouncer';
 import { Banner } from '@coinbase/cds-web/banner';
 import { Button } from '@coinbase/cds-web/buttons';
@@ -21,6 +22,12 @@ import { PayeeList } from './PayeeList';
 import { PresenterBar } from './PresenterBar';
 import { UnfreezeForm } from './UnfreezeForm';
 
+/** The wallet SDK loads only when the payer publishes a stamp (like PayWallet on payouts). */
+const PublishWallet = dynamic(() => import('./PublishWallet'), {
+  ssr: false,
+  loading: () => <Spinner size={3} accessibilityLabel="Loading the wallet" />,
+});
+
 /** What the right-hand panel is doing for one payee. */
 type Task =
   | { kind: 'verify'; payeeId: string; name: string; token: string }
@@ -29,12 +36,23 @@ type Task =
   | { kind: 'manual'; payeeId: string; name: string }
   /** "Was this you?" messages (D35). */
   | { kind: 'alerts'; payeeId: string; name: string }
-  | { kind: 'unfreeze'; payeeId: string; name: string };
+  | { kind: 'unfreeze'; payeeId: string; name: string }
+  /** Publish a verification onchain from the payer wallet (D34). */
+  | { kind: 'publish'; payeeId: string; name: string; address: Address }
+  /** Revoke the stamp of an address the payee no longer uses. */
+  | { kind: 'revoke'; payeeId: string; name: string; address: Address; uid: string };
 
 type Progress = 'waiting' | 'approved-by-old-key' | 'done';
 
 function progressOf(task: Task, payee: PayeeView | undefined): Progress {
-  if (!payee || task.kind === 'manual' || task.kind === 'alerts' || task.kind === 'unfreeze')
+  if (
+    !payee ||
+    task.kind === 'manual' ||
+    task.kind === 'alerts' ||
+    task.kind === 'unfreeze' ||
+    task.kind === 'publish' ||
+    task.kind === 'revoke'
+  )
     return 'waiting';
   if (task.kind === 'verify') return payee.status === 'verified' ? 'done' : 'waiting';
   if (payee.status === 'change-pending') return 'approved-by-old-key';
@@ -167,6 +185,26 @@ export function PayeeDashboard() {
     [admin, refresh, task],
   );
 
+  const publish = useCallback(
+    (p: PayeeView) => {
+      if (!p.verifiedAddress) return;
+      startTask({ kind: 'publish', payeeId: p.id, name: p.name, address: p.verifiedAddress });
+    },
+    [startTask],
+  );
+
+  const revoke = useCallback(
+    (p: PayeeView, stale: PayeeView['staleAttestations'][number]) =>
+      startTask({
+        kind: 'revoke',
+        payeeId: p.id,
+        name: p.name,
+        address: stale.address,
+        uid: stale.uid,
+      }),
+    [startTask],
+  );
+
   const submitManual = useCallback(
     async (body: { newAddress: string; note: string; by: string }) => {
       if (task?.kind !== 'manual') return null;
@@ -254,6 +292,8 @@ export function PayeeDashboard() {
               onLostKey={lostKey}
               onShowAlerts={showAlerts}
               onUnfreeze={startUnfreeze}
+              onPublish={publish}
+              onRevoke={revoke}
             />
           )}
         </VStack>
@@ -275,6 +315,40 @@ export function PayeeDashboard() {
                   onSubmit={submitUnfreeze}
                   onCancel={() => setTask(null)}
                 />
+              ) : task.kind === 'revoke' ? (
+                state.status === 'success' && (
+                  <PublishWallet
+                    mode="revoke"
+                    payeeName={task.name}
+                    verifiedAddress={task.address}
+                    payer={state.data.org.payerAddress}
+                    plan={() => admin.revocationPlan(task.payeeId, task.uid)}
+                    record={(txHash) => admin.recordRevocation(task.payeeId, task.uid, txHash)}
+                    onDone={() => {
+                      setTask(null);
+                      setAnnouncement(`${task.name}'s old onchain stamp is revoked.`);
+                      void refresh();
+                    }}
+                    onCancel={() => setTask(null)}
+                  />
+                )
+              ) : task.kind === 'publish' ? (
+                state.status === 'success' && (
+                  <PublishWallet
+                    mode="publish"
+                    payeeName={task.name}
+                    verifiedAddress={task.address}
+                    payer={state.data.org.payerAddress}
+                    plan={() => admin.attestationPlan(task.payeeId)}
+                    record={(txHash) => admin.recordAttestation(task.payeeId, txHash)}
+                    onDone={() => {
+                      setTask(null);
+                      setAnnouncement(`${task.name}'s verification is published onchain.`);
+                      void refresh();
+                    }}
+                    onCancel={() => setTask(null)}
+                  />
+                )
               ) : task.kind === 'manual' ? (
                 <ManualReverifyForm
                   payeeName={task.name}

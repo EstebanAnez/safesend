@@ -95,3 +95,48 @@ export function getNameReader(env: NodeJS.ProcessEnv = process.env): NameReader 
       client.readContract({ address: resolver, abi, functionName: 'addr', args: [node] }),
   };
 }
+
+/** Whether an EAS schema is registered on Base Sepolia (D34). */
+export interface SchemaChecker {
+  isRegistered(uid: `0x${string}`): Promise<boolean>;
+}
+
+const SCHEMA_RECORD_ABI = [
+  {
+    type: 'function',
+    name: 'getSchema',
+    stateMutability: 'view',
+    inputs: [{ name: 'uid', type: 'bytes32' }],
+    outputs: [
+      {
+        type: 'tuple',
+        components: [
+          { name: 'uid', type: 'bytes32' },
+          { name: 'resolver', type: 'address' },
+          { name: 'revocable', type: 'bool' },
+          { name: 'schema', type: 'string' },
+        ],
+      },
+    ],
+  },
+] as const;
+
+export function getSchemaChecker(
+  registry: `0x${string}`,
+  env: NodeJS.ProcessEnv = process.env,
+): SchemaChecker | null {
+  const url = env.BASE_SEPOLIA_RPC_URL?.trim();
+  if (!url && env.NODE_ENV === 'production') return null;
+  const client = baseSepoliaClient(url || undefined);
+  return {
+    async isRegistered(uid) {
+      const record = await client.readContract({
+        address: registry,
+        abi: SCHEMA_RECORD_ABI,
+        functionName: 'getSchema',
+        args: [uid],
+      });
+      return record.uid === uid;
+    },
+  };
+}

@@ -12,6 +12,7 @@ import {
   continuityErrorText,
 } from '@/payee/continuity';
 import { addAlert } from '@/payee/alerts';
+import { carryStaleAttestation } from '@/payee/attestation';
 import { changeTypedData, verificationTypedData } from '@/payee/eip712';
 import type { Invite, Payee } from '@/payee/types';
 import { payeeView } from '@/payee/views';
@@ -243,7 +244,11 @@ export async function submitVerification(
   if (!(await store.consumeInvite(token, now))) {
     return fail(409, 'This link was already used. Ask the payer for a new one.');
   }
-  const updated = applyVerification(payee, invite, wallet, signature, now);
+  const updated = carryStaleAttestation(
+    payee,
+    applyVerification(payee, invite, wallet, signature, now),
+    now,
+  );
   await store.savePayee(updated);
   await audit(store, {
     orgId: org.id,
@@ -478,15 +483,19 @@ export async function manualReverify(
   if (!check.ok) return fail(400, continuityErrorText(check.error));
   const { address, note, by } = check.value;
   // Alert first, so it records the address being replaced (D35).
-  const updated = applyManualReverification(
-    addAlert(
-      payee,
-      { token: newToken(), kind: 'manual-reverification', toAddress: address },
+  const updated = carryStaleAttestation(
+    payee,
+    applyManualReverification(
+      addAlert(
+        payee,
+        { token: newToken(), kind: 'manual-reverification', toAddress: address },
+        params.now,
+      ),
+      address,
+      note,
+      by,
       params.now,
     ),
-    address,
-    note,
-    by,
     params.now,
   );
   await store.savePayee(updated);

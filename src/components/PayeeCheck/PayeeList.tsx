@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { Button } from '@coinbase/cds-web/buttons';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Tag } from '@coinbase/cds-web/tag';
-import { Text } from '@coinbase/cds-web/typography';
+import { Link, Text } from '@coinbase/cds-web/typography';
 import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { useBasenames } from '@/hooks/useBasenames';
 import { formatTime } from '@/lib/format';
@@ -23,6 +23,10 @@ interface Props {
   onShowAlerts: (payee: PayeeView) => void;
   /** Clear a "not me" freeze after calling the payee (D35). */
   onUnfreeze: (payee: PayeeView) => void;
+  /** Publish a signature verification onchain (D34). */
+  onPublish: (payee: PayeeView) => void;
+  /** Revoke the stamp of an address the payee no longer uses (D34). */
+  onRevoke: (payee: PayeeView, stale: PayeeView['staleAttestations'][number]) => void;
 }
 
 export const PayeeList = memo(function PayeeList({
@@ -33,6 +37,8 @@ export const PayeeList = memo(function PayeeList({
   onLostKey,
   onShowAlerts,
   onUnfreeze,
+  onPublish,
+  onRevoke,
 }: Props) {
   // Display only (D39): the name a verified wallet chose for itself, never a reason to trust it.
   const basenames = useBasenames(
@@ -79,6 +85,11 @@ export const PayeeList = memo(function PayeeList({
                       → {displayAddress(p.pendingAddress)} (waiting for the new wallet)
                     </Text>
                   )}
+                  {p.attestation && (
+                    <Link href={p.attestation.url} openInNewWindow font="label2">
+                      Onchain stamp (EAS)
+                    </Link>
+                  )}
                   {p.verifiedAt !== null && (
                     <Text as="span" font="label2" color="fgMuted">
                       {formatTime(p.verifiedAt)}
@@ -118,6 +129,22 @@ export const PayeeList = memo(function PayeeList({
                     </Button>
                   </HStack>
                 )}
+                {p.staleAttestations.map((stale) => (
+                  <HStack key={stale.uid} gap={1} alignItems="center" flexWrap="wrap">
+                    <Tag colorScheme="yellow">Old stamp still onchain</Tag>
+                    <Text as="span" font="label2" mono color="fgMuted">
+                      {displayAddress(stale.address)}
+                    </Text>
+                    <Button
+                      compact
+                      variant="secondary"
+                      onClick={() => onRevoke(p, stale)}
+                      accessibilityLabel={`Revoke ${p.name}'s old onchain stamp for ${displayAddress(stale.address)}`}
+                    >
+                      Revoke
+                    </Button>
+                  </HStack>
+                ))}
               </VStack>
               {p.status === 'unverified' ? (
                 <Button
@@ -129,7 +156,17 @@ export const PayeeList = memo(function PayeeList({
                   New link
                 </Button>
               ) : (
-                <HStack gap={1}>
+                <HStack gap={1} flexWrap="wrap">
+                  {p.status === 'verified' && p.method === 'signature' && !p.attestation && (
+                    <Button
+                      compact
+                      variant="secondary"
+                      onClick={() => onPublish(p)}
+                      accessibilityLabel={`Publish onchain for ${p.name}`}
+                    >
+                      Publish onchain
+                    </Button>
+                  )}
                   {/* Seeded demo payees have no real key, so nobody could approve a change. */}
                   {p.method !== 'seeded' && (
                     <Button
