@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RISK_CONFIG } from './config';
-import { scanToJson, scanWallet } from './scan';
+import { groupScanEntries, scanToJson, scanWallet } from './scan';
+import type { ScanEntryJson } from './scan';
 import {
   a,
   counterfeitFrom,
@@ -90,5 +91,47 @@ describe('scanWallet (D33)', () => {
     expect(json.entries[0]).toMatchObject({ amount: '10000000', signer: 'wallet' });
     expect(json.entries[1]).toMatchObject({ amount: '0', signer: 'someone-else' });
     expect(() => JSON.stringify(json)).not.toThrow();
+  });
+});
+
+describe('groupScanEntries', () => {
+  const base: ScanEntryJson = {
+    id: 'a',
+    txHash: '0x01',
+    direction: 'in',
+    counterparty: '0x15e6000000000000000000000000000000008d79',
+    tokenSymbol: 'USDC',
+    isCanonicalUsdc: true,
+    amount: '10000',
+    tokenDecimals: 6,
+    blockTime: 300,
+    signer: 'someone-else',
+    finding: { kind: 'suspicious-origin', technique: 'dust' },
+  };
+  const make = (over: Partial<ScanEntryJson>): ScanEntryJson => ({ ...base, ...over });
+
+  it('folds identical repeats into one group, keeping the newest first', () => {
+    const groups = groupScanEntries([
+      make({ id: 'a', blockTime: 300 }),
+      make({ id: 'b', direction: 'out', signer: 'wallet', finding: { kind: 'normal' } }),
+      make({ id: 'c', blockTime: 200, counterparty: '0x15E6000000000000000000000000000000008D79' }),
+      make({ id: 'd', blockTime: 100 }),
+    ]);
+    expect(groups.map((g) => g.entries.map((e) => e.id))).toEqual([['a', 'c', 'd'], ['b']]);
+  });
+
+  it('keeps different amounts and tokens apart', () => {
+    const groups = groupScanEntries([
+      make({ id: 'a' }),
+      make({ id: 'b', amount: '20000' }),
+      make({ id: 'c', isCanonicalUsdc: false, tokenSymbol: 'USDC' }),
+    ]);
+    expect(groups).toHaveLength(3);
+  });
+
+  it('never groups suspected poisoning', () => {
+    const finding = { kind: 'suspected-poisoning' } as ScanEntryJson['finding'];
+    const groups = groupScanEntries([make({ id: 'a', finding }), make({ id: 'b', finding })]);
+    expect(groups).toHaveLength(2);
   });
 });

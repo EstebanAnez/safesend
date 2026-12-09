@@ -718,6 +718,15 @@ serves the same result. Read-only; nothing is signed or sent.
 planted-looking dust entries and no look-alikes of their real counterparties. Testnet wallets are
 rarely targeted; a staged attack (S15) is the way to show a positive on stage.
 
+**Follow-up (2026-12-09): say what was found, and fold repeats.** On the live site the heading read
+"No suspected poisoning" above 49 rows tagged "Planted-looking", which reads as a contradiction.
+When there is planted-looking traffic but no look-alike of a real counterparty, the heading now
+says so ("49 planted-looking transfers, none copying an address this wallet deals with") and tells
+the reader never to copy an address from them. Transfers identical in finding, direction,
+counterparty, token, amount and signer are shown as one row with a count and a date range
+(`groupScanEntries`, pure, in `src/risk/scan.ts`), and each transfer is one click away. Suspected
+poisoning is never grouped, so every real finding keeps its own row.
+
 ## D34. Verified payees as onchain attestations (EAS)
 
 **What.** A payee verified with a signature can be published as an **Ethereum Attestation Service**

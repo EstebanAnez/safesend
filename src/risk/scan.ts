@@ -172,3 +172,37 @@ export function scanToJson(scan: WalletScan): WalletScanJson {
     counts: scan.counts,
   };
 }
+
+/** Repeated transfers shown as one row (a poisoner often sends the same dust many times). */
+export interface ScanEntryGroup {
+  key: string;
+  /** Newest first, as in the scan. */
+  entries: ScanEntryJson[];
+}
+
+/**
+ * Groups transfers that are the same in every way that matters to a reader:
+ * finding, direction, counterparty, token, amount and signer. Suspected
+ * poisoning is never grouped, so each one keeps its own row. Groups keep the
+ * position of their newest entry.
+ */
+export function groupScanEntries(entries: readonly ScanEntryJson[]): ScanEntryGroup[] {
+  const groups = new Map<string, ScanEntryGroup>();
+  for (const e of entries) {
+    const key =
+      e.finding.kind === 'suspected-poisoning'
+        ? `single:${e.id}`
+        : [
+            e.finding.kind,
+            e.direction,
+            e.counterparty.toLowerCase(),
+            e.isCanonicalUsdc ? 'usdc' : (e.tokenSymbol ?? '?'),
+            e.amount,
+            e.signer,
+          ].join('|');
+    const group = groups.get(key);
+    if (group) group.entries.push(e);
+    else groups.set(key, { key, entries: [e] });
+  }
+  return [...groups.values()];
+}

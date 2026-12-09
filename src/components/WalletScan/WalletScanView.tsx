@@ -16,8 +16,8 @@ import { useWalletScan } from '@/hooks/useWalletScan';
 import { formatTime } from '@/lib/format';
 import { parseAddress } from '@/risk/address';
 import { displayAddress } from '@/risk/names';
-import { techniqueText } from '@/risk/scan';
-import type { ScanEntryJson, WalletScanJson } from '@/risk/scan';
+import { groupScanEntries, techniqueText } from '@/risk/scan';
+import type { ScanEntryGroup, ScanEntryJson, WalletScanJson } from '@/risk/scan';
 
 /**
  * Wallet scan (D33): paste any Base Sepolia wallet, see what the engine finds
@@ -105,25 +105,31 @@ export function WalletScanView() {
 function Summary({ data }: { data: WalletScanJson }) {
   const { counts } = data;
   const found = counts.suspectedPoisoning > 0;
+  const planted = counts.suspiciousOrigin;
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
   return (
     <VStack gap={1}>
       <Text as="h2" font="title3">
         {found
-          ? `${counts.suspectedPoisoning} suspected poisoning ${counts.suspectedPoisoning === 1 ? 'entry' : 'entries'}`
+          ? `${counts.suspectedPoisoning} suspected poisoning ${plural(counts.suspectedPoisoning, 'entry', 'entries')}`
           : counts.transfers === 0
             ? 'No token transfers found'
-            : 'No suspected poisoning in what SafeSend read'}
+            : planted > 0
+              ? `${planted} planted-looking ${plural(planted, 'transfer', 'transfers')}, none copying an address this wallet deals with`
+              : 'No suspected poisoning in what SafeSend read'}
       </Text>
       <Text as="p" font="body" color="fgMuted">
-        Read {counts.transfers} token {counts.transfers === 1 ? 'transfer' : 'transfers'} for{' '}
+        Read {counts.transfers} token {plural(counts.transfers, 'transfer', 'transfers')} for{' '}
         <Text as="span" font="body" mono>
           {displayAddress(data.wallet)}
         </Text>
-        . {counts.suspiciousOrigin} more planted-looking{' '}
-        {counts.suspiciousOrigin === 1 ? 'entry imitates' : 'entries imitate'} nobody this wallet
-        verifiably dealt with. {counts.signerUnknown} {counts.signerUnknown === 1 ? 'has' : 'have'}{' '}
-        no known signer (for example gasless transfers sent by a relayer), so they can’t count as
-        payments this wallet made.
+        .{' '}
+        {planted > 0 &&
+          (found
+            ? `${planted} more planted-looking ${plural(planted, 'entry imitates', 'entries imitate')} nobody this wallet verifiably dealt with. `
+            : `${plural(planted, 'It arrived', 'They arrived')} the way poisoning does (tiny “dust”, 0 USDC or fake tokens), but ${plural(planted, 'it doesn’t', 'none of them')} imitate an address this wallet verifiably paid or was paid by. Never copy an address from ${plural(planted, 'it', 'them')}. `)}
+        {counts.signerUnknown > 0 &&
+          `${counts.signerUnknown} ${plural(counts.signerUnknown, 'has', 'have')} no known signer (for example gasless transfers sent by a relayer), so they can’t count as payments this wallet made.`}
       </Text>
       <Text as="p" font="label2" color="fgMuted">
         {data.coverage.kind === 'partial'
@@ -137,6 +143,7 @@ function Summary({ data }: { data: WalletScanJson }) {
 
 function Results({ data }: { data: WalletScanJson }) {
   const suspected = data.entries.filter((e) => e.finding.kind === 'suspected-poisoning');
+  const groups = groupScanEntries(data.entries);
   return (
     <VStack gap={4}>
       {suspected.length > 0 && (
@@ -167,9 +174,14 @@ function Results({ data }: { data: WalletScanJson }) {
         <Text as="h2" font="title3" id="scan-all">
           Every transfer read
         </Text>
+        {groups.length < data.entries.length && (
+          <Text as="p" font="label2" color="fgMuted">
+            Identical repeats are shown once with a count. Open a row to see each transfer.
+          </Text>
+        )}
         <VStack as="ul" bordered borderRadius={300} overflow="hidden" aria-labelledby="scan-all">
-          {data.entries.map((e, i) => (
-            <EntryRow key={e.id} entry={e} last={i === data.entries.length - 1} />
+          {groups.map((g, i) => (
+            <EntryRow key={g.key} group={g} last={i === groups.length - 1} />
           ))}
         </VStack>
       </VStack>
@@ -248,7 +260,13 @@ const FINDING_TAG = {
   normal: { text: 'Normal', tone: 'gray' },
 } as const;
 
-function EntryRow({ entry, last }: { entry: ScanEntryJson; last: boolean }) {
+function EntryRow({ group, last }: { group: ScanEntryGroup; last: boolean }) {
+  const [open, setOpen] = useState(false);
+  const entries = group.entries;
+  const entry = entries[0];
+  if (!entry) return null;
+  const oldest = entries[entries.length - 1] ?? entry;
+  const repeated = entries.length > 1;
   const tag = FINDING_TAG[entry.finding.kind];
   const amount = formatUnits(BigInt(entry.amount), entry.tokenDecimals ?? 0);
   const symbol = entry.isCanonicalUsdc ? 'USDC' : `${entry.tokenSymbol ?? '?'} (not real USDC)`;
@@ -257,14 +275,15 @@ function EntryRow({ entry, last }: { entry: ScanEntryJson; last: boolean }) {
     'someone-else': 'signed by someone else',
     unknown: 'signer unknown',
   }[entry.signer];
+  const verb = entry.direction === 'out' ? 'Sent' : entry.direction === 'in' ? 'Received' : 'Moved';
   return (
     <Box as="li" padding={1.5} borderedBottom={!last}>
       <VStack gap={0.5}>
         <HStack gap={1} alignItems="center" flexWrap="wrap">
           <Tag colorScheme={tag.tone}>{tag.text}</Tag>
           <Text as="span" font="label1">
-            {entry.direction === 'out' ? 'Sent' : entry.direction === 'in' ? 'Received' : 'Moved'}{' '}
-            {amount} {symbol}
+            {verb} {amount} {symbol}
+            {repeated && ` × ${entries.length}`}
           </Text>
         </HStack>
         <Text as="p" font="label2" color="fgMuted">
@@ -272,8 +291,36 @@ function EntryRow({ entry, last }: { entry: ScanEntryJson; last: boolean }) {
           <Text as="span" font="label2" mono>
             {displayAddress(entry.counterparty)}
           </Text>{' '}
-          · {signer} · {formatTime(entry.blockTime)} · <ExplorerLink txHash={entry.txHash} />
+          · {signer} ·{' '}
+          {repeated ? (
+            `${formatTime(oldest.blockTime)} to ${formatTime(entry.blockTime)}`
+          ) : (
+            <>
+              {formatTime(entry.blockTime)} · <ExplorerLink txHash={entry.txHash} />
+            </>
+          )}
         </Text>
+        {repeated && (
+          <VStack gap={0.5} alignItems="flex-start">
+            <Button
+              compact
+              variant="secondary"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? 'Hide each transfer' : `Show each transfer (${entries.length})`}
+            </Button>
+            {open && (
+              <VStack as="ul" gap={0.5}>
+                {entries.map((e) => (
+                  <Text as="li" key={e.id} font="label2" color="fgMuted">
+                    {formatTime(e.blockTime)} · <ExplorerLink txHash={e.txHash} />
+                  </Text>
+                ))}
+              </VStack>
+            )}
+          </VStack>
+        )}
       </VStack>
     </Box>
   );
