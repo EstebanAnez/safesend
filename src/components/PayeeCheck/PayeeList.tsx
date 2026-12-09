@@ -117,7 +117,9 @@ export const PayeeList = memo(function PayeeList({
                       </>
                     )}
                     {p.alertsWaiting > 0 && (
-                      <Tag colorScheme="gray">“Was this you?” sent, no answer yet</Tag>
+                      <Tag colorScheme="gray">
+                        “Was this you?” queued in the demo outbox, no answer yet
+                      </Tag>
                     )}
                     <Button
                       compact

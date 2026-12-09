@@ -93,7 +93,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     ],
     say: [
       'Right address, but about ten times this supplier’s usual payment.',
-      'Only the amount can be released. From 1,000 USDC it takes two different people, so pressuring one employee isn’t enough.',
+      'Only the amount can be released. From 1,000 USDC it needs two approvers: two different names, both logged. This demo doesn’t check who typed them; a real deployment would tie each approval to a signed-in person.',
     ],
     targetSeconds: 50,
   },
@@ -121,7 +121,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
       'The payee shows “Payouts frozen”.',
     ],
     say: [
-      'Two signatures stop an email, but not a thief holding the supplier’s real phone.',
+      'An email alone can’t change the address. A thief holding the supplier’s real phone could, though.',
       'So a new address waits 48 hours, and the supplier is asked “was this you?”. One tap freezes every payout until the business calls them.',
     ],
     targetSeconds: 70,
@@ -133,7 +133,7 @@ export const PRESENTER_STEPS: readonly PresenterStep[] = [
     doThis: ['Paste any Base Sepolia wallet address and scan it.'],
     say: [
       'The same engine, on a real wallet’s history read from the blockchain.',
-      'It shows who the wallet really paid, and which entries were planted by someone else.',
+      'It shows who the wallet really paid, and which entries look planted.',
     ],
     targetSeconds: 40,
   },

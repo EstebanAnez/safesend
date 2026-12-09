@@ -424,7 +424,7 @@ export async function submitChangeApproval(
     expectedAddress: newAddress,
     completesChange: true,
   });
-  // "Was this you?" goes to the payee's contact on file (D35): the second channel.
+  // "Was this you?" (D35): the second channel. The demo queues it in an outbox; nothing is sent.
   const updated = addAlert(
     applyChangeApproval(payee, newAddress, signature, completion.token, now),
     { token: newToken(), kind: 'change-approved', toAddress: newAddress },

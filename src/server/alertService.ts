@@ -64,7 +64,7 @@ export async function auditAlertSent(
     kind: 'change-alert-sent',
     payeeId: params.payee.id,
     at: params.now,
-    summary: `"Was this you?" sent to ${params.payee.name}'s contact on file`,
+    summary: `"Was this you?" for ${params.payee.name} queued in the demo outbox (nothing is sent)`,
     data: { kind: params.kind, to: params.toAddress },
   });
 }

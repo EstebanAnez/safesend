@@ -19,7 +19,9 @@ test('"Was this you?": the payee reports a manual change, payouts freeze, the pa
   await page.getByRole('button', { name: 'Re-verify manually' }).click();
 
   const row = page.getByRole('listitem').filter({ hasText: name });
-  await expect(row.getByText('“Was this you?” sent, no answer yet')).toBeVisible();
+  await expect(
+    row.getByText('“Was this you?” queued in the demo outbox, no answer yet'),
+  ).toBeVisible();
   await row.getByRole('button', { name: `Messages to ${name}` }).click();
   await expect(
     page.getByRole('heading', { name: `“Was this you?” messages to ${name}` }),
