@@ -71,9 +71,11 @@ test('two-person release: from 1,000 USDC a second, different approver is needed
   await page.goto('/business/payouts');
   await page.getByLabel('Presenter passcode').fill(E2E_ADMIN_KEY);
   // A full-size row, added by hand: the sample batch is scaled below the threshold (D42).
-  await page.getByLabel('Payee name').fill('Café Yungas');
-  await page.getByLabel('Address').fill(verifiedAddress('cafe-yungas'));
-  await page.getByLabel('Amount').fill('2400');
+  await page.getByRole('textbox', { name: 'Payee name' }).fill('Café Yungas');
+  await page
+    .getByRole('textbox', { name: 'Address', exact: true })
+    .fill(verifiedAddress('cafe-yungas'));
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('2400');
   await page.getByLabel('Memo (optional)').fill('Annual prepayment');
   await page.getByRole('button', { name: 'Add row' }).click();
   await page.getByRole('button', { name: /^Check 1 rows?$/ }).click();
