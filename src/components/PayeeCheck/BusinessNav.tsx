@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/business/payouts', label: 'Payouts' },
   { href: '/business/insights', label: 'Risk dashboard' },
   { href: '/business/audit', label: 'Audit log' },
+  { href: '/business/scan', label: 'Wallet scan' },
   { href: '/business/api', label: 'API' },
   { href: '/business/present', label: 'Present' },
 ] as const;

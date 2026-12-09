@@ -33,6 +33,24 @@ export function getReceiptReader(env: NodeJS.ProcessEnv = process.env): ReceiptR
   return env.NODE_ENV !== 'production' ? baseSepoliaClient() : null;
 }
 
+/** What a wallet scan needs (D33): who sent each transaction, and its logs. */
+export interface ScanReader {
+  getTransactionReceipt(args: { hash: `0x${string}` }): Promise<{
+    from: `0x${string}`;
+    logs: Log[];
+  }>;
+}
+
+/** Same RPC rules; requests are batched because a scan reads up to 50 receipts. */
+export function getScanReader(env: NodeJS.ProcessEnv = process.env): ScanReader | null {
+  const url = env.BASE_SEPOLIA_RPC_URL?.trim();
+  if (!url && env.NODE_ENV === 'production') return null;
+  return createPublicClient({
+    chain: baseSepolia,
+    transport: http(url || undefined, { batch: { batchSize: 25 } }),
+  });
+}
+
 export function getServerVerifier(env: NodeJS.ProcessEnv = process.env): ServerVerifier {
   const url = env.BASE_SEPOLIA_RPC_URL?.trim();
   if (url) return { source: 'configured', verifier: baseSepoliaClient(url) };
