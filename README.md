@@ -60,6 +60,9 @@ Check) and [/demo](https://safesend-one.vercel.app/demo) (the consumer engine it
    lookalike that copies the first and last characters still looks different at a glance.
 6. **Presenter mode** ([/business/present](https://safesend-one.vercel.app/business/present),
    D40): the live demo's talk track, step by step, with a rehearsal timer.
+6. **A risk dashboard** ([/business/insights](https://safesend-one.vercel.app/business/insights),
+   D38): how many checks were allowed, held and blocked, which rule stopped them, and the latest
+   holds and blocks, all from the audit log.
 
 ## How it compares
 

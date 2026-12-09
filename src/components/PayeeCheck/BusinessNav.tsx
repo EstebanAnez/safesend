@@ -8,6 +8,7 @@ import { Text } from '@coinbase/cds-web/typography';
 const LINKS = [
   { href: '/business', label: 'Payees' },
   { href: '/business/payouts', label: 'Payouts' },
+  { href: '/business/insights', label: 'Risk dashboard' },
   { href: '/business/audit', label: 'Audit log' },
   { href: '/business/api', label: 'API' },
   { href: '/business/present', label: 'Present' },
