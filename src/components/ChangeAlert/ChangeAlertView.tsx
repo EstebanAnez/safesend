@@ -48,13 +48,13 @@ export function ChangeAlertView({ token }: { token: string }) {
           Current payout wallet
         </Text>
         <Text as="p" font="body" mono>
-          {a.fromAddress ?? 'None yet'}
+          {a.fromAddress ? grouped(a.fromAddress) : 'None yet'}
         </Text>
         <Text as="p" font="label2" color="fgMuted">
           New payout wallet
         </Text>
         <Text as="p" font="body" mono>
-          {a.toAddress}
+          {grouped(a.toAddress)}
         </Text>
         <Text as="p" font="label2" color="fgMuted">
           {formatTime(a.createdAt)}
@@ -120,4 +120,9 @@ function describe(a: AlertViewJson): string {
   return a.kind === 'change-approved'
     ? `Your current wallet just approved moving your payouts from ${a.org.name} to a new wallet.`
     : `${a.org.name} just changed your payout wallet by hand, after being told you lost access to the old one.`;
+}
+
+/** The full address in groups of 4, so it wraps on a phone and is easier to compare. */
+function grouped(address: string): string {
+  return `0x ${(address.slice(2).match(/.{1,4}/g) ?? []).join(' ')}`;
 }

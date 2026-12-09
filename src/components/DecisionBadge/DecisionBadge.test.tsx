@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderWithTheme } from '@/test/render';
-import { DecisionBadge } from './DecisionBadge';
+import { DecisionBadge, StatusBadge } from './DecisionBadge';
 
 describe('DecisionBadge', () => {
   it.each([
@@ -17,5 +17,13 @@ describe('DecisionBadge', () => {
   it('puts a count in front of the label', () => {
     renderWithTheme(<DecisionBadge decision="HOLD" count={4} />);
     expect(screen.getByText('4 Needs approval')).toBeInTheDocument();
+  });
+});
+
+describe('StatusBadge', () => {
+  it('shows its own words, never a decision label, for states that are not a send decision', () => {
+    renderWithTheme(<StatusBadge tone="BLOCK" label="Suspected poisoning" />);
+    expect(screen.getByText('Suspected poisoning')).toBeInTheDocument();
+    expect(screen.queryByText('Do not send')).toBeNull();
   });
 });

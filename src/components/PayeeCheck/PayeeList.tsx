@@ -8,6 +8,7 @@ import { Link, Text } from '@coinbase/cds-web/typography';
 import { AddressFingerprint } from '@/components/AddressFingerprint/AddressFingerprint';
 import { useBasenames } from '@/hooks/useBasenames';
 import { formatTime } from '@/lib/format';
+import { utcStamp } from '@/payee/payout';
 import type { PayeeView } from '@/payee/views';
 import { displayAddress } from '@/risk/names';
 import { statusLabel } from './statusLabel';
@@ -97,9 +98,9 @@ export const PayeeList = memo(function PayeeList({
                       {formatTime(p.verifiedAt)}
                     </Text>
                   )}
-                  {cooling && (
+                  {cooling && p.coolingOffUntil !== null && (
                     <Text as="span" font="label2" color="fgMuted">
-                      Payable from {formatTime(p.coolingOffUntil)}
+                      Payable from {utcStamp(p.coolingOffUntil)}
                     </Text>
                   )}
                 </HStack>
