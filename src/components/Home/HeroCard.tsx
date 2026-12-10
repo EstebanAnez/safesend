@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { Box, HStack, VStack } from '@coinbase/cds-web/layout';
 import { Text } from '@coinbase/cds-web/typography';
 import { DecisionBadge } from '@/components/DecisionBadge/DecisionBadge';
@@ -40,7 +40,7 @@ export function HeroCard() {
       </HStack>
       <VStack as="ul">
         {ROWS.map((r, i) => (
-          <motion.li
+          <m.li
             key={r.payeeId}
             style={{ listStyle: 'none' }}
             initial={{ opacity: 0, y: 12 }}
@@ -68,7 +68,7 @@ export function HeroCard() {
                 </HStack>
               </VStack>
             </Box>
-          </motion.li>
+          </m.li>
         ))}
       </VStack>
     </VStack>
