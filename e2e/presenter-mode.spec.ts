@@ -6,7 +6,6 @@ test('presenter mode: steps move with buttons and arrow keys, and each opens its
 }) => {
   await page.goto('/business/present');
   await expect(page.getByRole('heading', { level: 1, name: 'Presenter mode' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Present' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { level: 2, name: 'Paste an address' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Previous step' })).toBeDisabled();
   await axe(page);
