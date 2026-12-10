@@ -4,7 +4,6 @@ import { NavLink } from '@/components/AppHeader/NavLink';
 const LINKS = [
   { href: '/business/scan', label: 'Wallet scan' },
   { href: '/business/api', label: 'API' },
-  { href: '/business/present', label: 'Present' },
 ] as const;
 
 /** The smaller Payee Check pages. The main ones are in the header. */
