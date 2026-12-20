@@ -281,7 +281,9 @@ payout check, the API, the audit log and the stage demo. Next: the first real te
 
 ## Contributors
 
-Original design and build by Esteban Anez (November 2026). The
-[v1.0-solo release](https://github.com/EstebanAnez/safesend/releases/tag/v1.0-solo) is the
-complete solo build. Work after that release is part of the KUBI (KU Blockchain Institute)
-Accelerator capstone, and each contributor is credited here and in their pull requests.
+SafeSend is the KUBI (KU Blockchain Institute) Accelerator capstone of
+[Esteban Anez](https://github.com/EstebanAnez) and [Ameya](https://github.com/ameya-d5). It started
+as Esteban's consumer send screen in November 2026
+([v1.0](https://github.com/EstebanAnez/safesend/releases/tag/v1.0-solo)). Ameya added the cooling-off
+period, wallet scan, onchain stamps, "Was this you?" alerts, address fingerprints, two-person
+approval, risk dashboard, Basenames and presenter mode (D32 to D40).
